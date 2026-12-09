@@ -257,8 +257,8 @@ test('Scenario: Dialogs are bottom sheets on the phone and cards from 768 px', a
 		await entry.show(page, request);
 		const dialog = entry.dialog(page);
 		await expect(dialog, entry.name).toBeVisible();
-		// the entry animation settles before the box is measured
-		await page.waitForTimeout(600);
+		// the entry animation settles before the box is measured; a fixed wait ran short on a busy CI host
+		await dialog.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
 		const box = (await dialog.boundingBox())!;
 		if (view.width < 768) {
 			expect(box.y + box.height, `${entry.name} sits on the bottom edge`).toBeCloseTo(view.height, 0);
