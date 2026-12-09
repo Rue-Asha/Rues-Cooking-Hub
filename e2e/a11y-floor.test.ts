@@ -24,6 +24,8 @@ test.beforeEach(async ({ request }) => {
 });
 
 test('Scenario: No horizontal page scroll from 320 to 1920', async ({ page }) => {
+	// nine pages at six widths, 54 page loads: over 20 s on a quiet CI host
+	test.setTimeout(90_000);
 	const bad: string[] = [];
 	for (const width of [320, 375, 768, 1024, 1280, 1920]) {
 		await page.setViewportSize({ width, height: 800 });

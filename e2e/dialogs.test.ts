@@ -208,6 +208,8 @@ test.afterEach(async ({ request }) => {
 const inside = (dialog: Locator) => dialog.evaluate((d) => d.contains(document.activeElement));
 
 test('Scenario: Every dialog traps focus and returns it', async ({ page, request }) => {
+	// twelve dialogs, each on a fresh page load and tabbed through twelve times: over 20 s on a quiet CI host
+	test.setTimeout(90_000);
 	for (const entry of dialogs) {
 		await reset(request);
 		const trigger = await entry.show(page, request);
