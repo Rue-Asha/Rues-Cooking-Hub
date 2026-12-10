@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { mapsUrl } from '../src/lib/spots/format.ts';
-import { open, reset, seed } from './helpers.ts';
+import { open, reset, seed, stays } from './helpers.ts';
 
 const photo = (page: Page) => page.locator('img.stage-photo');
 
@@ -88,7 +89,8 @@ test('Scenario: Spot page makes no external requests', async ({ page, request, b
 	const origins = new Set<string>();
 	page.on('request', (r) => origins.add(new URL(r.url()).origin));
 	await open(page, `/eating-out/${spots[0]}`);
-	await page.waitForLoadState('networkidle');
+	await page.evaluate(() => document.fonts.ready);
+	await stays(() => origins.size === 1, 200);
 
 	expect([...origins]).toEqual([new URL(baseURL!).origin]);
 });

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { open, reset, seed, setToday } from './helpers.ts';
 
 const MONDAY = '2026-10-19';
@@ -156,23 +157,4 @@ test('Scenario: No favourites invites to favourite', async ({ page, request }) =
 	await open(page, '/');
 
 	await expect(tile(page, 'favourite').getByText('Tap the heart on a recipe to keep it here')).toBeVisible();
-});
-
-const named = (page: Page, name: string) =>
-	page.evaluate((n) => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).viewTransitionName === n).length, name);
-
-test('Home carries each recipe hero name once, on the hero photo first', async ({ page, request }) => {
-	const { recipes } = await seed(request, {
-		recipes: [{ title: 'Lasagne', image: true, favourite: true, favouritedAt: '2026-10-10T10:00:00.000Z' }],
-		entries: [{ date: WEDNESDAY, slot: 'dinner', recipe: 0, servings: 2 }]
-	});
-	await open(page, '/');
-
-	expect(await named(page, `recipe-hero-${recipes[0]}`)).toBe(1);
-	const inHero = await tile(page, 'hero').evaluate(
-		(el, n) => [...el.querySelectorAll('*')].some((c) => getComputedStyle(c).viewTransitionName === n),
-		`recipe-hero-${recipes[0]}`
-	);
-	expect(inHero).toBe(true);
-	await expect(page.getByRole('heading', { name: 'Recently added' })).toBeVisible();
 });

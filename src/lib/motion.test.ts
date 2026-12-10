@@ -191,6 +191,23 @@ describe('motion', () => {
 		expect(start).toHaveBeenCalledOnce();
 	});
 
+	it('the view transition holds its update open until the navigation is complete', async () => {
+		let finish!: () => void;
+		const navigation = { complete: new Promise<void>((done) => (finish = done)) } as unknown as OnNavigate;
+		let update!: Promise<void>;
+		prefersReduced(false);
+		vi.stubGlobal('document', { startViewTransition: (run: () => Promise<void>) => void (update = run()) });
+		await viewTransition(navigation);
+
+		const settled = vi.fn();
+		void update.then(settled);
+		await Promise.resolve();
+		expect(settled).not.toHaveBeenCalled();
+		finish();
+		await update;
+		expect(settled).toHaveBeenCalledOnce();
+	});
+
 	it('bezier follows the fingerprint curves and keeps its ends', () => {
 		const out = bezier(0.23, 1, 0.32, 1);
 		expect(out(0)).toBe(0);

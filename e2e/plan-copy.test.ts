@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { allEntries, entries, open, reset, seed, setToday, slot } from './helpers.ts';
 
 test.beforeEach(async ({ request }) => {

@@ -32,7 +32,7 @@ at least 1), prep and cook minutes (whole numbers ≥ 0 or empty), tags, ingredi
 #### Scenario: New recipe defaults to 2 servings
 - **WHEN** "Start from scratch" opens the form
 - **THEN** the servings field holds 2
-- **proof:** e2e
+- **proof:** unit (the load's draft); component ("the servings field shows the loaded default of 2")
 
 ### Requirement: Manual creation form
 Recipes → "Add recipe" → "Start from scratch" SHALL open an empty form at `/recipes/new/form`. Ingredients and steps
@@ -213,29 +213,26 @@ A new or imported recipe form with edits SHALL keep a draft in the browser (one 
 #### Scenario: Draft survives a reload
 - **WHEN** a title is typed into the new recipe form and the page is reloaded
 - **THEN** the form shows that title and "Restored your unsaved draft"
-- **proof:** e2e
+- **proof:** component
 
 #### Scenario: Save and discard clear the draft
 - **WHEN** a restored draft is saved, and separately "Discard draft" is pressed on another restored draft
 - **THEN** reopening `/recipes/new/form` shows an empty form without the status in both cases
-- **proof:** e2e
+- **proof:** component
 
 #### Scenario: Imported preview survives a reload
 - **WHEN** a recipe is imported, its title edited and the page reloaded
 - **THEN** `/recipes/new` shows the "Recipe preview" form with the edited title and "Restored your unsaved draft"
-- **proof:** e2e
+- **proof:** e2e ("A restored import keeps saying where it was read from, also after the next edit and reload")
 
 ### Requirement: One save action on the recipe form
 The recipe form (import preview, `/recipes/new/form`, `/recipes/[id]/edit`) SHALL offer exactly one "Save recipe" button and one "Cancel" in a bar that sticks to the bottom of the viewport (on the phone directly above the phone bar), reachable from anywhere in a long form (placement fixed at gate 4, copy at gate 5); while saving it SHALL read "Saving…" and be disabled. This replaces the doubled save before and after the fields.
 
-#### Scenario: Recipe form has one Save recipe
-- **WHEN** `/recipes/new/form`, a recipe's edit page and an import preview are opened at 390×844 and 1280×800
-- **THEN** each exposes exactly one button named "Save recipe" and one "Cancel"
-- **proof:** e2e
+**Reason**: Scenarios dropped from this requirement: "Save stays reachable in a long form" (sticky-bar and phone-bar geometry (S10, D7); saving a long form is proven by "Edit changes are saved"). Left in the text with no scenario: the Save bar sticking above the phone bar; accepted, they rest on Rue's visual judgement and, for sideways scroll, on `layout-smoke` and the nightly width matrix.
 
-#### Scenario: Save stays reachable in a long form
-- **WHEN** a recipe with 50 ingredient lines and 20 steps is edited at 390×844 and the page is scrolled to the middle of the ingredients
-- **THEN** "Save recipe" is visible in the sticky bar at the bottom of the viewport, its rectangle does not overlap the phone bar, it can be activated without scrolling, and saving opens the recipe page
+#### Scenario: Recipe form has one Save recipe
+- **WHEN** `/recipes/new/form`, a recipe's edit page and an import preview are opened
+- **THEN** each exposes exactly one button named "Save recipe" and one "Cancel"
 - **proof:** e2e
 
 ### Requirement: Recipe form states
@@ -252,14 +249,14 @@ The recipe form SHALL keep its behaviour (sections, live parse, photo, tags, sou
 - **proof:** e2e
 
 #### Scenario: A new recipe form starts with one line, the plate and four suggestions
-- **WHEN** `/recipes/new/form` is opened at 375×812 while the archive holds 12 tags
-- **THEN** the ingredients hold one line with no "Remove line", its placeholder is not cut off, the empty photo is the "No photo yet" plate showing "N" (of "New recipe") in a 16:9 frame, and four tag suggestions are shown; typing part of a tag name shows at most four matching suggestions (signed hi-fi, verify rounds 2 and 3)
-- **proof:** e2e
+- **WHEN** `/recipes/new/form` is opened while the archive holds 12 tags
+- **THEN** the ingredients hold one line with no "Remove line", the empty photo is the "No photo yet" plate showing "N" (of "New recipe"), and four tag suggestions are shown; typing part of a tag name shows at most four matching suggestions (signed hi-fi, verify rounds 2 and 3)
+- **proof:** component
 
 #### Scenario: An edited recipe without a title keeps a neutral plate
 - **WHEN** a recipe without a photo is opened for editing and its title is cleared
 - **THEN** the "No photo yet" plate shows no letter (no "N" of "New recipe"); only `/recipes/new/form` borrows the "N" while its title is empty (verify round 3)
-- **proof:** e2e
+- **proof:** component
 
 #### Scenario: Restored draft offers Discard draft on the new form
 - **WHEN** a title is typed on `/recipes/new/form`, the page is reloaded at 390×844

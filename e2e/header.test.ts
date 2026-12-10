@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { open, reset, seed } from './helpers.ts';
 
 
@@ -11,8 +12,7 @@ const pinActions = async (page: Page) => {
 	await expect(header(page).getByRole('button')).toHaveCount(0);
 };
 
-test('Scenario: Eating Out header shows spot actions', async ({ page }, info) => {
-	test.skip(info.project.name !== 'desktop', 'desktop header');
+test('Scenario: Eating Out header shows spot actions', async ({ page }) => {
 	await open(page, '/eating-out');
 	await expect(actions(page).getByRole('link', { name: 'Search spots' })).toHaveAttribute('href', '/eating-out#search');
 	await expect(actions(page).getByRole('link', { name: 'Add spot' })).toHaveAttribute('href', '/eating-out/new');
@@ -26,8 +26,7 @@ test('Scenario: Eating Out header shows spot actions', async ({ page }, info) =>
 	await pinActions(page);
 });
 
-test('Scenario: Header follows client-side navigation', async ({ page }, info) => {
-	test.skip(info.project.name !== 'desktop', 'desktop header');
+test('Scenario: Header follows client-side navigation', async ({ page }) => {
 	await open(page, '/recipes');
 	await page.evaluate(() => ((window as unknown as { marker: boolean }).marker = true));
 	await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Eating Out' }).click();
@@ -37,9 +36,24 @@ test('Scenario: Header follows client-side navigation', async ({ page }, info) =
 	expect(await page.evaluate(() => (window as unknown as { marker?: boolean }).marker)).toBe(true);
 });
 
-test.describe('phone', () => {
-	test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', 'phone layout'));
+test('Scenario: Search action focuses the field', async ({ page, request }) => {
+	await reset(request);
+	await seed(request, { recipes: [{ title: 'Pancakes' }] });
+	const field = page.getByRole('searchbox', { name: 'Search recipes' });
+	await open(page, '/');
+	await actions(page).getByRole('link', { name: 'Search recipes' }).click();
+	await expect(page).toHaveURL('/recipes');
+	await expect(field).toBeFocused();
 
+	await page.getByRole('main').click({ position: { x: 4, y: 4 } });
+	await field.blur();
+	await expect(field).not.toBeFocused();
+	await actions(page).getByRole('link', { name: 'Search recipes' }).click();
+	await expect(page).toHaveURL('/recipes');
+	await expect(field).toBeFocused();
+});
+
+test.describe('phone @phone', () => {
 	const strip = (page: Page) => page.getByRole('banner');
 
 	test('Scenario: Recipe actions are reachable on every recipe-side screen on the phone', async ({ page, request }) => {
@@ -57,7 +71,9 @@ test.describe('phone', () => {
 		}
 	});
 
-	test('Scenario: Search recipes on the phone focuses the field', async ({ page }) => {
+	test('Scenario: Search recipes on the phone focuses the field', async ({ page, request }) => {
+		await reset(request);
+		await seed(request, { recipes: [{ title: 'Pancakes' }] });
 		const field = page.getByRole('searchbox', { name: 'Search recipes' });
 		await open(page, '/');
 		await strip(page).getByRole('link', { name: 'Search recipes' }).click();

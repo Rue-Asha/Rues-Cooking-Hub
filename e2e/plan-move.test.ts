@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { allEntries, entries, expectNoEntries, open, reset, seed, setToday, slot } from './helpers.ts';
 
 const MONDAY = '2026-10-19';
@@ -16,8 +17,7 @@ test.beforeEach(async ({ request }) => {
 	await setToday(request, '2026-10-21');
 });
 
-test('Scenario: Move to moves an entry on phone', async ({ page, request }, info) => {
-	test.skip(info.project.name !== 'phone', 'the phone path');
+test('Scenario: Move to moves an entry on phone @phone', async ({ page, request }) => {
 	await seed(request, {
 		recipes: [{ title: 'Lasagne', servings: 2 }],
 		entries: [
@@ -47,8 +47,7 @@ test('Scenario: Move to moves an entry on phone', async ({ page, request }, info
 	await expectNoEntries(page, MONDAY, 'dinner');
 });
 
-test('Scenario: Move to is the keyboard alternative on desktop', async ({ page, request }, info) => {
-	test.skip(info.project.name !== 'desktop', 'the keyboard path on desktop');
+test('Scenario: Move to is the keyboard alternative on desktop', async ({ page, request }) => {
 	await seed(request, {
 		recipes: [{ title: 'Lasagne', servings: 2 }],
 		entries: [{ date: MONDAY, slot: 'dinner', recipe: 0, servings: 2 }]
@@ -80,10 +79,6 @@ test('Scenario: Move to is the keyboard alternative on desktop', async ({ page, 
 });
 
 test.describe('drag & drop', () => {
-
-	test.beforeEach(({}, info) => {
-		test.skip(info.project.name !== 'desktop', 'drag & drop is desktop-only');
-	});
 
 	test('Scenario: Drag a recipe from the rail onto a slot', async ({ page, request }) => {
 		await seed(request, { recipes: [{ title: 'Pancakes', servings: 4 }, { title: 'Lasagne', servings: 6 }] });

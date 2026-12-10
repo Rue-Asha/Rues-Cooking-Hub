@@ -1,12 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { open, plus, reset, seed, setToday } from './helpers.ts';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { open, plus, reset, seed, setToday, stays } from './helpers.ts';
 
-const port = Number(process.env.PORT ?? 4173);
+let dbPath = '';
+test.beforeEach(({ server }) => {
+	dbPath = server.db;
+});
 
 // everything a dialog could save; equal before and after closing means nothing was saved
 function stored(): string {
-	const db = new DatabaseSync(`.e2e/${port}.db`, { readOnly: true });
+	const db = new DatabaseSync(dbPath, { readOnly: true });
 	const tables = ['recipes', 'recipe_tags', 'tags', 'plan_entries', 'shopping_items', 'category_memory', 'spots', 'spot_tag_links'];
 	const out = JSON.stringify(tables.map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()));
 	db.close();
@@ -207,68 +211,46 @@ test.afterEach(async ({ request }) => {
 
 const inside = (dialog: Locator) => dialog.evaluate((d) => d.contains(document.activeElement));
 
-test('Scenario: Every dialog traps focus and returns it', async ({ page, request }) => {
-	// twelve dialogs, each on a fresh page load and tabbed through twelve times: over 20 s on a quiet CI host
-	test.setTimeout(90_000);
+test.describe('Scenario: Every dialog traps focus and returns it', () => {
 	for (const entry of dialogs) {
-		await reset(request);
-		const trigger = await entry.show(page, request);
-		const dialog = entry.dialog(page);
-		await expect(dialog, entry.name).toBeVisible();
-		expect(await inside(dialog), `${entry.name} takes focus in`).toBe(true);
-		for (let i = 0; i < 12; i++) {
-			await page.keyboard.press('Tab');
-			expect(await inside(dialog), `${entry.name} keeps focus after Tab ${i + 1}`).toBe(true);
-		}
-		await page.keyboard.press('Escape');
-		await expect(dialog, entry.name).toHaveCount(0);
-		await expect(trigger, `${entry.name} returns focus`).toBeFocused();
+		test(entry.name, async ({ page, request }) => {
+			const trigger = await entry.show(page, request);
+			const dialog = entry.dialog(page);
+			await expect(dialog).toBeVisible();
+			expect(await inside(dialog), 'takes focus in').toBe(true);
+			for (let i = 0; i < 12; i++) {
+				await page.keyboard.press('Tab');
+				expect(await inside(dialog), `keeps focus after Tab ${i + 1}`).toBe(true);
+			}
+			await page.keyboard.press('Escape');
+			await expect(dialog).toHaveCount(0);
+			await expect(trigger, 'returns focus').toBeFocused();
+		});
 	}
 });
 
-test('Scenario: Close control and outside click close every dialog', async ({ page, request }) => {
-	// eleven dialogs opened twice, each on a fresh page load: about 20 s on a fast machine, past 30 s on the CI host
-	test.setTimeout(90_000);
+test.describe('Scenario: Close control and outside click close every dialog', () => {
 	for (const entry of dialogs.filter((d) => d.modal !== 'alertdialog')) {
-		await reset(request);
-		await entry.show(page, request);
-		const dialog = entry.dialog(page);
-		await expect(dialog, entry.name).toBeVisible();
-		let before = stored();
-		await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-		await expect(dialog, `${entry.name} closes with its control`).toHaveCount(0);
-		await entry.intact(page);
-		await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
-		expect(stored(), `${entry.name} saved nothing on Close`).toBe(before);
+		test(entry.name, async ({ page, request }) => {
+			await entry.show(page, request);
+			const dialog = entry.dialog(page);
+			await expect(dialog).toBeVisible();
+			let before = stored();
+			await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+			await expect(dialog, 'closes with its control').toHaveCount(0);
+			await entry.intact(page);
+			await stays(() => stored() === before, 300);
+			expect(stored(), 'saved nothing on Close').toBe(before);
 
-		await entry.show(page, request);
-		await expect(dialog, entry.name).toBeVisible();
-		before = stored();
-		await page.mouse.click(4, 4);
-		await expect(dialog, `${entry.name} closes on an outside click`).toHaveCount(0);
-		await entry.intact(page);
-		await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
-		expect(stored(), `${entry.name} saved nothing on an outside click`).toBe(before);
-	}
-});
-
-test('Scenario: Dialogs are bottom sheets on the phone and cards from 768 px', async ({ page, request }) => {
-	const view = page.viewportSize()!;
-	for (const entry of dialogs.filter((d) => ['Delete recipe', 'plan Add dialog'].includes(d.name))) {
-		await reset(request);
-		await entry.show(page, request);
-		const dialog = entry.dialog(page);
-		await expect(dialog, entry.name).toBeVisible();
-		// the entry animation settles before the box is measured; a fixed wait ran short on a busy CI host
-		await dialog.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
-		const box = (await dialog.boundingBox())!;
-		if (view.width < 768) {
-			expect(box.y + box.height, `${entry.name} sits on the bottom edge`).toBeCloseTo(view.height, 0);
-			expect(box.width, `${entry.name} spans the width`).toBeCloseTo(view.width, 0);
-		} else {
-			expect(box.x + box.width / 2, `${entry.name} is centred`).toBeCloseTo(view.width / 2, 0);
-			expect(box.width, `${entry.name} is narrower than the viewport`).toBeLessThan(view.width - 100);
-		}
+			await entry.show(page, request);
+			await expect(dialog).toBeVisible();
+			before = stored();
+			await page.mouse.click(4, 4);
+			await expect(dialog, 'closes on an outside click').toHaveCount(0);
+			await entry.intact(page);
+			await stays(() => stored() === before, 300);
+			expect(stored(), 'saved nothing on an outside click').toBe(before);
+		});
 	}
 });
 
@@ -309,7 +291,7 @@ test('Scenario: Status notices are announced without taking focus', async ({ pag
 	// the dialog hands focus back to where it was before, the notice does not take it
 	await expect(opener).toBeFocused();
 	expect(await tookFocus()).toBe(false);
-	await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+	await stays(() => opener.evaluate((el) => el === document.activeElement), 300);
 	await expect(opener).toBeFocused();
 
 	await open(page, '/recipes/tags');
@@ -325,6 +307,6 @@ test('Scenario: Status notices are announced without taking focus', async ({ pag
 	await expect(merged.locator(':focus')).toHaveCount(0);
 	await expect(merged).not.toBeFocused();
 	expect(await tookFocus()).toBe(false);
-	await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+	await stays(async () => (await focused()) === after, 300);
 	expect(await focused()).toBe(after);
 });

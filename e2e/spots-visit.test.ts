@@ -1,11 +1,15 @@
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { open, reset, seed } from './helpers.ts';
 
-const port = Number(process.env.PORT ?? 4173);
+let dbPath = '';
+test.beforeEach(({ server }) => {
+	dbPath = server.db;
+});
 
 function stored(id: number) {
-	const db = new DatabaseSync(`.e2e/${port}.db`, { readOnly: true });
+	const db = new DatabaseSync(dbPath, { readOnly: true });
 	const row = db.prepare('SELECT status, score_hundredths AS score FROM spots WHERE id = ?').get(id) as {
 		status: string;
 		score: number | null;

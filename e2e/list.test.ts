@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { open, reset, seed, setToday } from './helpers.ts';
 
 const toBuy = (page: Page) => page.getByRole('region', { name: 'To buy' });

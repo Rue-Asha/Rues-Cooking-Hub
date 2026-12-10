@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { open, reset, seed } from './helpers.ts';
 
 const segment = (page: Page) => page.getByRole('group', { name: 'Status' });
@@ -53,8 +54,7 @@ test('Scenario: Empty side shows a short line', async ({ page, request }) => {
 	await expect(page.getByRole('list', { name: 'Spots' })).toHaveCount(0);
 });
 
-test('Scenario: Phone page carries Add spot', async ({ page, request }, info) => {
-	test.skip(info.project.name !== 'phone');
+test('Scenario: Phone page carries Add spot @phone', async ({ page, request }) => {
 	await reset(request);
 	await seed(request, { spots: [{ name: 'Delta' }] });
 	await open(page, '/eating-out');

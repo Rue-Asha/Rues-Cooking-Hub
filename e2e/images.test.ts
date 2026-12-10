@@ -1,18 +1,20 @@
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { reset, seed } from './helpers.ts';
 
-const port = Number(process.env.PORT ?? 4173);
+let dbPath = '';
+test.beforeEach(({ server }) => {
+	dbPath = server.db;
+});
 
 function imageIdOf(recipeId: number): number {
-	const db = new DatabaseSync(`.e2e/${port}.db`, { readOnly: true });
+	const db = new DatabaseSync(dbPath, { readOnly: true });
 	const row = db.prepare('SELECT image_id FROM recipes WHERE id = ?').get(recipeId);
 	db.close();
 	return Number(row?.image_id);
 }
 
-test('Scenario: Image is served with caching headers', async ({ request }, info) => {
-	test.skip(info.project.name !== 'desktop', 'server only');
+test('Scenario: Image is served with caching headers', async ({ request }) => {
 	await reset(request);
 	const { recipes } = await seed(request, { recipes: [{ title: 'Soup', image: true }] });
 	const id = imageIdOf(recipes[0]);

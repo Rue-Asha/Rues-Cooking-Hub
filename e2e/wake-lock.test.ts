@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { open, openNav, reset, seed } from './helpers.ts';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { open, openNav, reset, seed, stays } from './helpers.ts';
 
 type Wake = { requests: string[]; releases: number; sentinels: EventTarget[] };
 const wake = (page: Page) => page.evaluate(() => {
@@ -77,7 +78,7 @@ test('Scenario: Leaving the recipe page releases the wake lock', async ({ page, 
 		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
 		document.dispatchEvent(new Event('visibilitychange'));
 	});
-	await page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
+	await stays(async () => (await wake(page)).requests.length === 1, 500);
 	expect(await wake(page)).toEqual({ requests: ['screen'], releases: 1 });
 });
 

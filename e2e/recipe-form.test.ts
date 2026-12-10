@@ -1,12 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import sharp from 'sharp';
-import { calm, open, placeholderRoom, reset, seed } from './helpers.ts';
+import { open, reset, seed } from './helpers.ts';
 
-const port = Number(process.env.PORT ?? 4173);
+let dbPath = '';
+test.beforeEach(({ server }) => {
+	dbPath = server.db;
+});
 
 function rows<T>(sql: string): T[] {
-	const db = new DatabaseSync(`.e2e/${port}.db`, { readOnly: true });
+	const db = new DatabaseSync(dbPath, { readOnly: true });
 	const out = db.prepare(sql).all() as T[];
 	db.close();
 	return out;
@@ -16,12 +20,6 @@ const recipeCount = () => rows<{ n: number }>('SELECT count(*) AS n FROM recipes
 
 test.beforeEach(async ({ request }) => {
 	await reset(request);
-});
-
-test('Scenario: New recipe defaults to 2 servings', async ({ page }) => {
-	await open(page, '/recipes/new/form');
-
-	await expect(page.getByLabel('Servings', { exact: true })).toHaveValue('2');
 });
 
 test('Scenario: Empty title blocks saving the form', async ({ page }) => {
@@ -44,42 +42,6 @@ test('Scenario: Servings below 1 are rejected in the form', async ({ page }) => 
 	await expect(page.getByLabel('Servings', { exact: true })).toHaveAccessibleDescription('Servings must be at least 1');
 	await expect(page).toHaveURL(/\/recipes\/new\/form$/);
 	expect(recipeCount()).toBe(0);
-});
-
-test('Scenario: A new recipe form starts with one line, the plate and four suggestions', async ({ page, request }, info) => {
-	test.skip(info.project.name !== 'phone', 'sets its own viewport');
-	await seed(request, {
-		recipes: [{ title: 'Tagged', tags: ['Autumn', 'Baking', 'Breakfast', 'Dessert', 'Quick', 'Salad', 'Side', 'Snack', 'Soup', 'Spring', 'Summer', 'Winter'] }]
-	});
-	await page.setViewportSize({ width: 375, height: 812 });
-	await open(page, '/recipes/new/form');
-
-	const lines = page.getByRole('group', { name: 'Ingredient section 1' }).getByLabel('Ingredient line');
-	await expect(lines).toHaveCount(1);
-	await expect(page.getByRole('button', { name: 'Remove line' })).toHaveCount(0);
-	const placeholder = await placeholderRoom(lines);
-	expect(placeholder.text, 'placeholder fits').toBeLessThanOrEqual(placeholder.room);
-	await expect(page.getByRole('img', { name: 'No photo yet' })).toHaveText('N');
-	const frame = await page.locator('[data-image-frame]').boundingBox();
-	expect(frame!.width / frame!.height, 'the empty plate is 16:9').toBeCloseTo(16 / 9, 1);
-
-	const suggestions = page.getByRole('group', { name: 'Tag suggestions' }).getByRole('button');
-	await expect(suggestions).toHaveCount(4);
-	await page.getByLabel('Add a tag').fill('s');
-	await expect(suggestions).toHaveCount(4);
-	for (const name of await suggestions.allTextContents()) expect(name.toLowerCase()).toContain('s');
-});
-
-test('Scenario: An edited recipe without a title keeps a neutral plate', async ({ page, request }) => {
-	const { recipes } = await seed(request, { recipes: [{ title: 'Soup' }] });
-	await open(page, `/recipes/${recipes[0]}/edit`);
-	const plate = page.getByRole('img', { name: 'No photo yet' });
-	await expect(plate).toHaveText('S');
-
-	await page.getByLabel('Title', { exact: true }).fill('');
-
-	await expect(plate).toHaveText('');
-	await expect(plate.locator('svg')).toHaveCount(1);
 });
 
 test('Scenario: Recipe created from scratch', async ({ page }) => {
@@ -124,119 +86,6 @@ test('Scenario: Recipe created from scratch', async ({ page }) => {
 	await expect(page.getByLabel('Step 1')).toHaveValue('Knead the dough.');
 });
 
-test('Scenario: Parse preview updates while typing', async ({ page }) => {
-	await open(page, '/recipes/new/form');
-	const line = page.getByLabel('Ingredient line').first();
-	const preview = page.getByRole('group', { name: 'Parsed ingredient', exact: true }).first();
-
-	await line.pressSequentially('200g');
-
-	await expect(preview.getByText('200', { exact: true })).toBeVisible();
-	await expect(preview.getByText('g', { exact: true })).toBeVisible();
-	await expect(preview).toHaveText(/^\s*200\s*g\s*$/);
-
-	await line.pressSequentially(' butter, softened');
-
-	await expect(preview.getByText('200', { exact: true })).toBeVisible();
-	await expect(preview.getByText('g', { exact: true })).toBeVisible();
-	await expect(preview.getByText('butter', { exact: true })).toBeVisible();
-	await expect(preview.getByText('softened', { exact: true })).toBeVisible();
-	await expect(preview).toHaveText(/^\s*200\s*g\s*butter\s*softened\s*$/);
-});
-
-test('a line without quantity says so in its preview, and an empty line has none', async ({ page }) => {
-	await open(page, '/recipes/new/form');
-	const line = page.getByLabel('Ingredient line').first();
-	const preview = page.getByRole('group', { name: 'Parsed ingredient', exact: true });
-
-	await expect(preview).toHaveCount(0);
-	await line.fill('salt to taste');
-	await expect(preview.getByText('salt to taste', { exact: true })).toBeVisible();
-	await expect(preview.getByText('no amount', { exact: true })).toBeVisible();
-	await line.fill('');
-	await expect(preview).toHaveCount(0);
-});
-
-test('Enter in an ingredient line adds a line below and does not save', async ({ page }) => {
-	await open(page, '/recipes/new/form');
-	await page.getByLabel('Title', { exact: true }).fill('Soup');
-	const lines = page.getByLabel('Ingredient line');
-	await lines.first().fill('2 carrots');
-
-	await lines.first().press('Enter');
-
-	await expect(lines).toHaveCount(2);
-	await expect(lines.nth(1)).toBeFocused();
-	await expect(page).toHaveURL(/\/recipes\/new\/form$/);
-	expect(recipeCount()).toBe(0);
-});
-
-test('lines and sections can be added and removed, and the last of each stays', async ({ page }) => {
-	await open(page, '/recipes/new/form');
-	const lines = page.getByLabel('Ingredient line');
-	const sections = page.getByRole('group', { name: /^Ingredient section/ });
-
-	await expect(lines).toHaveCount(1);
-	await page.getByRole('button', { name: 'Add line' }).click();
-	await page.getByRole('button', { name: 'Add line' }).click();
-	await expect(lines).toHaveCount(3);
-	await page.getByRole('button', { name: 'Remove line' }).nth(1).click();
-	await expect(lines).toHaveCount(2);
-	await page.getByRole('button', { name: 'Remove line' }).nth(1).click();
-	await expect(lines).toHaveCount(1);
-	await expect(page.getByRole('button', { name: 'Remove line' }), 'the last line stays').toHaveCount(0);
-
-	await expect(page.getByRole('button', { name: 'Remove section' })).toHaveCount(0);
-	await page.getByRole('button', { name: 'Add ingredient section' }).click();
-	await expect(sections).toHaveCount(2);
-	await expect(lines).toHaveCount(2);
-	await sections.nth(1).getByRole('button', { name: 'Remove section' }).click();
-	await expect(sections).toHaveCount(1);
-	await expect(page.getByRole('button', { name: 'Remove section' })).toHaveCount(0);
-
-	const steps = page.getByRole('group', { name: /^Step section/ });
-	await page.getByRole('button', { name: 'Add step', exact: true }).click();
-	await expect(page.getByLabel(/^Step \d/)).toHaveCount(2);
-	await page.getByRole('button', { name: 'Add step section' }).click();
-	await expect(steps).toHaveCount(2);
-});
-
-// Finished animations that keep their end state (fill: both) still show up in getAnimations(), and focus rings
-// run CSS transitions, so only running keyframe/script animations count: the ones the motion set starts.
-const animations = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise<number>((done) =>
-				requestAnimationFrame(() => done(document.getAnimations().filter((a) => a.playState === 'running' && !(a instanceof CSSTransition)).length))
-			)
-	);
-const idle = (page: Page) =>
-	page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a instanceof CSSTransition));
-
-test('adding a line, a section and a parse preview animate, and not under reduced motion', async ({ page }) => {
-	await open(page, '/recipes/new/form');
-	await idle(page);
-
-	await page.getByRole('button', { name: 'Add line' }).click();
-	expect(await animations(page)).toBeGreaterThan(0);
-	await idle(page);
-	await page.getByLabel('Ingredient line').first().fill('2 eggs');
-	expect(await animations(page)).toBeGreaterThan(0);
-	await idle(page);
-	await page.getByRole('button', { name: 'Add ingredient section' }).click();
-	expect(await animations(page)).toBeGreaterThan(0);
-
-	await calm(page);
-	// the first part left a draft behind, which would restore its added section
-	await page.evaluate(() => localStorage.clear());
-	await open(page, '/recipes/new/form');
-	await idle(page);
-	await page.getByRole('button', { name: 'Add line' }).click();
-	await page.getByLabel('Ingredient line').first().fill('2 eggs');
-	await page.getByRole('button', { name: 'Add ingredient section' }).click();
-	expect(await animations(page)).toBe(0);
-});
-
 const tagNamesOf = (id: number) =>
 	rows<{ name: string }>(
 		`SELECT t.name FROM recipe_tags rt JOIN tags t ON t.id = rt.tag_id WHERE rt.recipe_id = ${id} ORDER BY t.name`
@@ -265,32 +114,16 @@ test('Scenario: New tag created while editing a recipe', async ({ page }) => {
 	await expect(page.getByRole('group', { name: 'Tag suggestions' }).getByRole('button', { name: 'Weeknight' })).toBeVisible();
 });
 
-test('tags: suggestions add a tag, a typed name equal to an existing tag reuses it, remove takes it off', async ({
-	page
-}) => {
+test('tags: a confirmed name, an existing tag typed in another case and a name still being typed are saved', async ({ page }) => {
 	await open(page, '/recipes/new/form');
 	await page.getByLabel('Title', { exact: true }).fill('Cake');
-	const suggestions = page.getByRole('group', { name: 'Tag suggestions' });
-	const selected = page.getByRole('list', { name: 'Selected tags' });
+	const tag = page.getByLabel('Add a tag');
 
-	await suggestions.getByRole('button', { name: 'Baking' }).click();
-	await expect(selected.getByText('Baking', { exact: true })).toBeVisible();
-	await expect(suggestions.getByRole('button', { name: 'Baking' })).toHaveCount(0);
-
-	await page.getByLabel('Add a tag').fill('dessert');
-	await page.getByLabel('Add a tag').press('Enter');
-	await expect(selected.getByText('Dessert', { exact: true })).toBeVisible();
-	await expect(selected.getByText('new', { exact: true })).toHaveCount(0);
-
-	await page.getByLabel('Add a tag').fill('Party');
-	await page.getByLabel('Add a tag').press(',');
-	await expect(selected.getByText('Party', { exact: true })).toBeVisible();
-	await expect(selected.getByText('new', { exact: true })).toHaveCount(1);
-
-	await page.getByRole('button', { name: 'Remove Baking' }).click();
-	await expect(selected.getByText('Baking', { exact: true })).toHaveCount(0);
-
-	await page.getByLabel('Add a tag').fill('Cheap');
+	await tag.fill('dessert');
+	await tag.press('Enter');
+	await tag.fill('Party');
+	await tag.press(',');
+	await tag.fill('Cheap');
 	await page.getByRole('button', { name: 'Save recipe' }).click();
 
 	await expect(page).toHaveURL(/\/recipes\/\d+$/);
@@ -429,32 +262,6 @@ test('closing the tab with unsaved changes asks the browser to confirm on an edi
 	await page.getByLabel('Title', { exact: true }).fill('Draft');
 
 	await closeAsks(page);
-});
-
-test('the discard dialog animates in, and not under reduced motion', async ({ page }) => {
-	await open(page, '/recipes/new/form');
-	await page.getByLabel('Title', { exact: true }).fill('Draft');
-	await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a instanceof CSSTransition));
-	const running = () =>
-		page.evaluate(
-			() =>
-				new Promise<number>((done) =>
-					requestAnimationFrame(() =>
-						done(document.getAnimations().filter((a) => a.playState === 'running' && !(a instanceof CSSTransition) && (a.effect as KeyframeEffect).getKeyframes().some((k) => ['transform', 'translate', 'scale', 'rotate', 'backgroundPosition'].some((p) => p in k))).length)
-					)
-				)
-		);
-
-	await (await planLink(page)).click();
-	await expect(page.getByRole('alertdialog')).toBeVisible();
-	expect(await running()).toBeGreaterThan(0);
-	await page.getByRole('button', { name: 'Keep editing' }).click();
-	await expect(page.getByRole('alertdialog')).toHaveCount(0);
-
-	await calm(page);
-	await (await planLink(page)).click();
-	await expect(page.getByRole('alertdialog')).toBeVisible();
-	expect(await running()).toBe(0);
 });
 
 test('While saving the one Save reads "Saving…" and is disabled', async ({ page }) => {

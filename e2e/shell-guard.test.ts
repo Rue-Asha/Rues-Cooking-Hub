@@ -1,10 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { mainNav as nav, open, reset, seed } from './helpers.ts';
 
 const dialog = (page: import('@playwright/test').Page) => page.getByRole('alertdialog', { name: 'Discard changes?' });
 
-test('Scenario: Phone pill on an edited form asks first', async ({ page, request }, info) => {
-	test.skip(info.project.name !== 'phone', 'phone layout');
+test('Scenario: Phone pill on an edited form asks first @phone', async ({ page, request }) => {
 	await reset(request);
 	const { recipes } = await seed(request, { recipes: [{ title: 'Pancakes' }] });
 	await open(page, `/recipes/${recipes[0]}/edit`);
@@ -21,8 +20,7 @@ test('Scenario: Phone pill on an edited form asks first', async ({ page, request
 	await expect(page).toHaveURL('/plan');
 });
 
-test('Keep editing after a phone pill tap leaves the bar marking the page you stayed on', async ({ page, request }, info) => {
-	test.skip(info.project.name !== 'phone', 'phone layout');
+test('Keep editing after a phone pill tap leaves the bar marking the page you stayed on @phone', async ({ page, request }) => {
 	await reset(request);
 	const { recipes } = await seed(request, { recipes: [{ title: 'Pancakes' }] });
 	await open(page, `/recipes/${recipes[0]}/edit`);
@@ -54,8 +52,7 @@ test('Keep editing after a phone pill tap leaves the bar marking the page you st
 	await expect(plan).toHaveAttribute('aria-current', 'page');
 });
 
-test('Scenario: Top bar actions on an edited form ask first', async ({ page }, info) => {
-	test.skip(info.project.name !== 'desktop', 'desktop layout');
+test('Scenario: Top bar actions on an edited form ask first', async ({ page }) => {
 	await open(page, '/recipes/new/form');
 	const title = page.getByLabel('Title', { exact: true });
 	await title.fill('Soup');

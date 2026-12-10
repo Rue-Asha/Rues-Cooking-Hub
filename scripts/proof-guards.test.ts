@@ -18,3 +18,10 @@ it('Scenario: Vendored files match the lock', () => {
 	expect(run.status, run.stdout + run.stderr).toBe(0);
 	expect(JSON.parse(readFileSync('fingerprint.lock', 'utf8')).version).toBe('2.0.0');
 });
+
+it('Scenario: Component test packages move with vitest', () => {
+	const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages;
+	const vitest = lock['node_modules/vitest'].version;
+	expect(lock['node_modules/@vitest/browser-playwright'].version).toBe(vitest);
+	expect(lock['node_modules/@vitest/coverage-v8'].version).toBe(vitest);
+});

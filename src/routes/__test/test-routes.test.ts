@@ -72,7 +72,7 @@ describe('test routes', () => {
 		expect(today()).toBe('2026-01-01');
 	});
 
-	it('reset empties every data table and restores exactly the starter tags', async () => {
+	it('Scenario: Reset leaves an empty archive with the starter tags', async () => {
 		await seed(
 			post({
 				recipes: [
@@ -97,7 +97,16 @@ describe('test routes', () => {
 		expect(getDb().prepare('SELECT id, name, name_key FROM tags ORDER BY id').all()).toEqual(
 			fresh.prepare('SELECT id, name, name_key FROM tags ORDER BY id').all()
 		);
-		expect(count('tags')).toBe(8);
+		expect(getDb().prepare('SELECT name FROM tags ORDER BY id').all().map((r) => r.name)).toEqual([
+			'Breakfast',
+			'Main Course',
+			'Side',
+			'Dessert',
+			'Snack',
+			'Soup',
+			'Salad',
+			'Baking'
+		]);
 		expect(today()).not.toBe('2026-01-01');
 		fresh.close();
 	});
@@ -173,7 +182,34 @@ describe('test routes', () => {
 		expect((image?.bytes as Uint8Array).length).toBeGreaterThan(0);
 	});
 
-	it('Scenario: Seed returns the ids of what it inserted (spots)', async () => {
+	it('Scenario: Seed returns the ids of what it inserted', async () => {
+		const res = await seed(
+			post({
+				recipes: [{ title: 'Soup' }, { title: 'Stew', image: true }],
+				spots: [{ name: 'Café', city: 'Berlin' }, { name: 'Bar', status: 'visited', scoreHundredths: 875 }],
+				entries: [{ date: '2026-10-19', slot: 'lunch', recipe: 1, servings: 3 }],
+				items: [{ name: 'Milk' }]
+			})
+		);
+
+		const ids = await res.json();
+		expect(ids.recipes).toHaveLength(2);
+		expect(ids.spots).toHaveLength(2);
+		expect(ids.entries).toHaveLength(1);
+		expect(ids.items).toHaveLength(1);
+		const db = getDb();
+		const exists = (table: string, id: number) => db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(id) !== undefined;
+		for (const id of ids.recipes) expect(exists('recipes', id), `recipe ${id}`).toBe(true);
+		for (const id of ids.spots) expect(exists('spots', id), `spot ${id}`).toBe(true);
+		expect(exists('plan_entries', ids.entries[0])).toBe(true);
+		expect(exists('shopping_items', ids.items[0])).toBe(true);
+		expect(count('recipes')).toBe(2);
+		expect(count('spots')).toBe(2);
+		expect(count('plan_entries')).toBe(1);
+		expect(count('shopping_items')).toBe(1);
+	});
+
+	it('seed stores every spot field and its tags', async () => {
 		const res = await seed(
 			post({
 				recipes: [{ title: 'Soup', tags: ['Soup'] }],

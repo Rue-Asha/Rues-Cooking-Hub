@@ -77,7 +77,7 @@ decimal keyboard on phones (`inputmode="decimal"`).
 #### Scenario: Score field uses the decimal keyboard
 - **WHEN** Visited is chosen in the add form
 - **THEN** the score field is shown with `inputmode="decimal"`
-- **proof:** e2e
+- **proof:** component
 
 #### Scenario: Invalid score keeps the other values
 - **WHEN** the add form is saved with name "Café Müller", city "Berlin", status Visited and score "10.01"
@@ -101,14 +101,14 @@ unsaved changes SHALL ask "Discard changes?" with "Keep editing" and "Discard".
 - **proof:** e2e
 
 #### Scenario: New spot defaults to Want to go
-- **WHEN** `/eating-out/new` is opened
+- **WHEN** the add form is shown
 - **THEN** "Want to go" is the selected status and no score field is visible
-- **proof:** e2e
+- **proof:** component
 
 #### Scenario: Score field appears only for Visited
 - **WHEN** Visited is chosen and then Want to go again
 - **THEN** the score field is visible after the first choice and hidden after the second
-- **proof:** e2e
+- **proof:** component
 
 #### Scenario: Server rejects invalid spot input
 - **WHEN** a spot is saved from a form with a blank name, with status Visited and no score, or with the website "example.com" or "ftp://example.com"
@@ -131,14 +131,14 @@ unsaved changes SHALL ask "Discard changes?" with "Keep editing" and "Discard".
 - **proof:** e2e
 
 #### Scenario: Price level can be cleared
-- **WHEN** €€ is chosen, then the price is cleared, and the spot is saved
-- **THEN** the spot's edit page shows no price level selected
-- **proof:** e2e
+- **WHEN** €€ is chosen and then the price is cleared
+- **THEN** no price level is selected, the Clear button is gone, and the form posts an empty price
+- **proof:** component
 
 #### Scenario: Spot tag field suggests spot tags only
-- **WHEN** the spot tag Brunch exists, the recipe tags are the starter tags, and "s" and then "b" are typed into the spot tag field
+- **WHEN** the form is given the spot tag Brunch (the form shows what it is given; that the new and edit pages load spot tags and not recipe tags is the unit test "the new and edit spot pages load spot tags, not recipe tags"), and "s" and then "b" are typed into the spot tag field
 - **THEN** no suggestion for "s" is a recipe tag (no Soup, Salad, Side, Snack) and "b" suggests Brunch but not Breakfast or Baking
-- **proof:** e2e
+- **proof:** component; unit (`eating-out/spot-tags.test.ts`)
 
 #### Scenario: Spot photo errors match the recipe form
 - **WHEN** a `.txt` file is chosen as photo and saved, then a 16 MB file is chosen, then a photo URL that answers 404 is saved
@@ -197,10 +197,7 @@ chosen side it SHALL show a short line ("No visited spots yet." / "Nothing on yo
 spot". Segment, search, filters and sort SHALL live in the URL (`?status=&q=&tags=&city=&price=&sort=`) so reload and
 back/forward restore them. Below 1024 px the page header SHALL carry an "Add spot" button. From 768 to 1023 px the spot search SHALL take its own row above the sort and city selects, so its placeholder is never cut off; from 1024 px it sits beside them (Rue, gate 7).
 
-#### Scenario: Spot search keeps its placeholder whole at every width
-- **WHEN** `/eating-out` with one visited spot in Berlin is opened at 375, 768, 1024 and 1280 px wide
-- **THEN** the search placeholder "Search spots, areas or tags" fits its field at each width; at 768 the search spans the row above the sort and city selects, and at 1024 and 1280 it sits on one row with them (`SpotFilters.svelte`)
-- **proof:** e2e
+**Reason**: Scenarios dropped from this requirement: "Spot search keeps its placeholder whole at every width" (placeholder fit and box geometry at four widths (S10)). Left in the text with no scenario: the search taking its own row from 768 to 1023 px; accepted, they rest on Rue's visual judgement and, for sideways scroll, on `layout-smoke` and the nightly width matrix.
 
 #### Scenario: Default segment follows what exists
 - **WHEN** the default status is derived for totals {visited 2, want 1}, {visited 0, want 2} and {visited 0, want 0}
@@ -244,30 +241,22 @@ exists), the price level as € signs when set, and on Visited cards a score bad
 no badge. Each card SHALL link to `/eating-out/<id>`. Cards SHALL fit the grid at every width down to 320 px without
 horizontal overflow.
 
+**Reason**: Scenarios dropped from this requirement: "Long spot names are clamped" (line clamp height and page overflow (S10)); "Spot grid fits narrow phones" (grid fit, corners inside and 44 px targets at two widths (S10)). Left in the text with no scenario: the two-line name clamp and the grid fit down to 320 px; accepted, they rest on Rue's visual judgement and, for sideways scroll, on `layout-smoke` and the nightly width matrix.
+
 #### Scenario: Location text joins what exists
 - **WHEN** `locationText` gets (Mitte, Berlin), (Mitte, none), (none, Berlin) and (none, none)
 - **THEN** it returns "Mitte, Berlin", "Mitte", "Berlin" and nothing
 - **proof:** unit
 
 #### Scenario: Visited card shows photo, name, tags, location, price and score
-- **WHEN** a Visited spot with photo, tags Brunch, Coffee and Vegan, neighbourhood Mitte, city Berlin, price 2 and score 8.75 is listed
+- **WHEN** a card of a Visited spot with photo, tags Brunch, Coffee and Vegan, neighbourhood Mitte, city Berlin, price 2 and score 8.75 is shown
 - **THEN** its card shows the photo, the name, exactly two tag chips, "Mitte, Berlin", "€€" and the badge "8.75", and links to `/eating-out/<id>`
-- **proof:** e2e
+- **proof:** component
 
 #### Scenario: Sparse card shows no empty parts
-- **WHEN** a Want to go spot without photo, city, neighbourhood, price and tags is listed
+- **WHEN** a card of a Want to go spot without photo, city, neighbourhood, price and tags is shown
 - **THEN** its card shows the ImagePlaceholder and the name, and no location text, comma, price, chip or badge
-- **proof:** e2e
-
-#### Scenario: Long spot names are clamped
-- **WHEN** a spot has a 120-character name
-- **THEN** its card title is at most two lines high and the grid has no horizontal overflow
-- **proof:** e2e
-
-#### Scenario: Spot grid fits narrow phones
-- **WHEN** `/eating-out` with four Visited spots (long names, two tags, location, price, score, ranks) is opened at 390×844 and at 320×640
-- **THEN** at both widths the document's and the grid's `scrollWidth` are at most their `clientWidth`, every card's badge and rank lie inside the card, and every visible button and link outside the cards is at least 44×44 px
-- **proof:** e2e
+- **proof:** component
 
 ### Requirement: Spot search and filters
 A search field SHALL search spot name, neighbourhood, city, tag names and notes, ignoring case including non-ASCII
@@ -442,20 +431,7 @@ area and the spot page's hero SHALL carry the same `view-transition-name: spot-h
 photo (the placeholder morphs the same way), and the transition SHALL run on the way back as well. Under reduced
 motion there SHALL be no shared element and no view transition (instant navigation).
 
-#### Scenario: Card and spot page share the photo
-- **WHEN** a Visited spot's card with a photo is clicked in the Eating Out list
-- **THEN** `document.startViewTransition` is called, the card's photo area carried `view-transition-name: spot-hero-<id>` and the hero on the spot page carries the same name
-- **proof:** e2e
-
-#### Scenario: Spot without photo morphs its placeholder
-- **WHEN** the card of a spot without photo is clicked
-- **THEN** `document.startViewTransition` is called and the card's placeholder area and the spot page's placeholder hero both carry `view-transition-name: spot-hero-<id>`
-- **proof:** e2e
-
-#### Scenario: Reduced motion skips the spot shared element
-- **WHEN** reduced motion is emulated and a spot card is clicked
-- **THEN** `document.startViewTransition` is not called, neither the card nor the hero has a `view-transition-name`, and the spot page is shown
-- **proof:** e2e
+**Reason**: Scenarios dropped from this requirement: "Card and spot page share the photo" (view-transition names (S10, motion)); "Spot without photo morphs its placeholder" (view-transition names (S10, motion)); "Reduced motion skips the spot shared element" (reduced-motion CSS and view transition (S10, motion)). Left in the text with no scenario: the shared spot-hero name and the reduced-motion rule; accepted, they rest on Rue's visual judgement and, for sideways scroll, on `layout-smoke` and the nightly width matrix.
 
 #### Scenario: Spot photo carries over smoothly
 - **WHEN** Rue opens a spot from the list and goes back in the running app
@@ -490,19 +466,6 @@ show the inline error in the sheet and keep it open.
 #### Scenario: Mark visited is refused for a spot that is already visited
 - **WHEN** a `visit` POST with score "5" is sent to `/eating-out/<id>?/visit` for a Visited spot with score 8.75
 - **THEN** the response status is 404 and the spot is still Visited with 8.75
-- **proof:** e2e
-
-### Requirement: Eating Out on the shared shell
-The four Eating Out pages (`/eating-out`, `/eating-out/new`, `/eating-out/[id]`, `/eating-out/[id]/edit`) SHALL render inside the new shell and SHALL use the new shared components and fingerprint roles only, with no IA change: their behaviour SHALL stay as the existing eating-out requirements state (want/visited, score, ranks, search and filters, sort, Mark visited, photo transition), and the suite proving those requirements SHALL stay green.
-
-#### Scenario: Spot pages render on the fingerprint
-- **WHEN** each of the four spot pages is opened at 390×844 and 1280×800 with the seeded spots
-- **THEN** each shows its contract heading, the Main navigation marks Eating Out, the document carries the app accent (`data-accent="rosemary"`), the `h1` uses the fingerprint display font and body text the fingerprint UI font, and the document's `scrollWidth` is at most its `clientWidth`
-- **proof:** e2e
-
-#### Scenario: Spot pages keep their behaviour
-- **WHEN** at 390×844 a spot "Ramen Bar" is added as Want, found with "Search spots", marked visited with a score of 8.5, and then opened from the list
-- **THEN** the spot page shows "Ramen Bar" as Visited with "8.50" after a reload, and the existing `e2e/spots-*.test.ts` files stay green with changes limited to roles, names or posture helpers the new shell demands
 - **proof:** e2e
 
 ### Requirement: Eating Out in the functional contract

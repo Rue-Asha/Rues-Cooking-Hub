@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { open, placeholderRoom, reset, seed } from './helpers.ts';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { open, reset, seed, stays } from './helpers.ts';
 
 const cards = (page: Page) => page.getByRole('list', { name: 'Spots' }).getByRole('heading', { level: 3 });
 const segment = (page: Page, name: string | RegExp) => page.getByRole('group', { name: 'Status' }).getByRole('button', { name });
@@ -66,18 +67,23 @@ test('Scenario: Opening a spot while the search is still pending stays on the sp
 	await reset(request);
 	const { spots } = await seed(request, { spots: [{ name: 'Ramen Bar' }] });
 	await open(page, '/eating-out');
-	// the spot loads slower than the search waits, so the search comes due while the spot is on its way
+	// the spot is held back until the search has had time to come due while the spot is on its way
+	let release = () => {};
+	const held = new Promise<void>((done) => (release = done));
 	await page.route(`**/eating-out/${spots[0]}/__data.json*`, async (route) => {
-		await new Promise((done) => setTimeout(done, 500));
+		await held;
 		await route.continue();
 	});
 
 	await search(page).fill('Ramen');
 	// a quick tap lands while the list is still moving; Playwright would otherwise wait for it to settle
 	await page.getByRole('link', { name: 'Ramen Bar' }).click({ force: true });
+	// a search that came due now would navigate to ?q=Ramen and cut the spot short
+	await stays(() => !new URL(page.url()).searchParams.has('q'), 500);
+	release();
 
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ramen Bar');
-	await page.waitForTimeout(500);
+	await stays(() => new URL(page.url()).pathname === `/eating-out/${spots[0]}`, 500);
 	expect(new URL(page.url()).pathname).toBe(`/eating-out/${spots[0]}`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ramen Bar');
 });
@@ -139,13 +145,12 @@ test('Scenario: Eating Out view survives reload and back', async ({ page, reques
 	expect(params(page).get('sort')).toBeNull();
 });
 
-test('Scenario: Search spots focuses the spot search', async ({ page, request }, info) => {
+test('Scenario: Search spots focuses the spot search', async ({ page, request }) => {
 	await reset(request);
 	await seed(request, { spots: [{ name: 'Alpha', status: 'visited', scoreHundredths: 900 }] });
 	await open(page, '/eating-out#search');
 	await expect(search(page)).toBeFocused();
 
-	test.skip(info.project.name !== 'desktop');
 	await open(page, '/eating-out');
 	await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
 	await page.getByRole('link', { name: 'Search spots' }).click();
@@ -161,31 +166,4 @@ test('Scenario: Want to go offers no score sort', async ({ page, request }) => {
 	await segment(page, /^Want to go/).click();
 
 	await expect(page.getByLabel('Sort spots').getByRole('option')).toHaveText(['Newest first', 'Name A–Z']);
-});
-
-test('Scenario: Spot search keeps its placeholder whole at every width', async ({ page, request }, info) => {
-	test.skip(info.project.name !== 'desktop', 'sets its own viewports');
-	await reset(request);
-	await seed(request, { spots: [{ name: 'Alpha', status: 'visited', scoreHundredths: 875, city: 'Berlin' }] });
-	for (const width of [375, 768, 1024, 1280]) {
-		await page.setViewportSize({ width, height: 800 });
-		await open(page, '/eating-out');
-		await expect(page.getByLabel('City')).toBeVisible();
-		// the list card rises in on a full load; the three boxes are measured one after another, so it must have landed
-		await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-		const { text, room } = await placeholderRoom(search(page));
-		expect(text, `${width}`).toBeLessThanOrEqual(room);
-		if (width < 768) continue;
-		const field = (await search(page).boundingBox())!;
-		const sort = (await page.getByLabel('Sort spots').boundingBox())!;
-		const city = (await page.getByLabel('City').boundingBox())!;
-		if (width < 1024) {
-			expect(field.y + field.height, `${width} search above the selects`).toBeLessThanOrEqual(sort.y);
-			expect(field.x, `${width} search starts in the sort column`).toBeLessThan(sort.x + sort.width);
-			expect(field.x + field.width, `${width} search runs on over the city column`).toBeGreaterThan(city.x);
-		} else {
-			expect(Math.abs(field.y + field.height - (sort.y + sort.height)), `${width} search beside the selects`).toBeLessThanOrEqual(2);
-			expect(field.x + field.width, `${width} search before the sort`).toBeLessThanOrEqual(sort.x);
-		}
-	}
 });

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { startFixtureServer, type FixtureServer } from './fixture-server.ts';
 import { open, reset, seed, setToday, slot } from './helpers.ts';
 
@@ -27,7 +28,7 @@ const item = (page: Page, list: string, name: string) =>
 		.getByRole('listitem')
 		.filter({ has: page.getByRole('checkbox', { name, exact: true }) });
 
-test('Scenario: Imported recipe reaches the list scaled and grouped', async ({ page, request }) => {
+test('Scenario: Imported recipe reaches the list scaled and grouped @smoke', async ({ page, request }) => {
 	// about twenty page visits on one database
 	test.setTimeout(90_000);
 	await reset(request);
