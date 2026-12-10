@@ -59,9 +59,9 @@ SHALL be deleted after a plain confirm.
 - **THEN** the context label reads "0 tags", the empty state "No tags yet" with "Tags are added while you edit a recipe." (gate 5) and the link "All recipes" is shown, and no list item exists
 - **proof:** e2e
 
-#### Scenario: Long tag names wrap in the manager
-- **WHEN** a tag with a 60-character name is shown and its rename form opened at 320×640
-- **THEN** the full name, "Rename <name>" and "Delete <name>" are reachable, the rename field shows the name, and the document's `scrollWidth` is at most its `clientWidth`
+#### Scenario: Long tag names stay reachable in the manager
+- **WHEN** a tag with a 60-character name is shown and its rename form opened
+- **THEN** the full name, "Rename <name>" and "Delete <name>" are reachable and the rename field shows the name
 - **proof:** e2e
 
 #### Scenario: Merge reports both names

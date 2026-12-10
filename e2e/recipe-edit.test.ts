@@ -1,11 +1,14 @@
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { open, reset, seed } from './helpers.ts';
 
-const port = Number(process.env.PORT ?? 4173);
+let dbPath = '';
+test.beforeEach(({ server }) => {
+	dbPath = server.db;
+});
 
 function rows<T>(sql: string): T[] {
-	const db = new DatabaseSync(`.e2e/${port}.db`, { readOnly: true });
+	const db = new DatabaseSync(dbPath, { readOnly: true });
 	const out = db.prepare(sql).all() as T[];
 	db.close();
 	return out;

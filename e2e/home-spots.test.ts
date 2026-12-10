@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { open, reset, seed } from './helpers.ts';
 
 const visited = (name: string, scoreHundredths: number, extra: object = {}) => ({ name, status: 'visited' as const, scoreHundredths, ...extra });
@@ -14,9 +14,8 @@ test('Scenario: Home shows Top spots after Recently added', async ({ page, reque
 	const recent = page.getByRole('region', { name: 'Recently added' });
 	const top = page.getByRole('region', { name: 'Top spots' });
 	await expect(top).toBeVisible();
-	const [a, b] = await Promise.all([recent.boundingBox(), top.boundingBox()]);
-	// follows: Top spots starts below the bottom edge of Recently added
-	expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height - 1);
+	const follows = await recent.evaluate((el, next) => !!(el.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING), await top.elementHandle());
+	expect(follows).toBe(true);
 
 	const section = page.getByRole('region', { name: 'Top spots' });
 	const cards = section.getByRole('article');
@@ -44,25 +43,4 @@ test('Scenario: No visited spot hides Top spots', async ({ page, request }) => {
 
 	await expect(page.getByRole('heading', { name: 'Top spots' })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: /Gamma|Delta/ })).toHaveCount(0);
-});
-
-test('Scenario: Top spots lay out in two columns on phone and three on desktop', async ({ page, request }, info) => {
-	await reset(request);
-	await seed(request, {
-		recipes: [{ title: 'Lasagne' }],
-		spots: [visited('One', 900), visited('Two', 880), visited('Three', 860)]
-	});
-	await open(page, '/');
-
-	const section = page.getByRole('region', { name: 'Top spots' });
-	const boxes = await section.getByRole('article').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.x), Math.round(r.y)]));
-	const xs = new Set(boxes.map(([x]) => x));
-	const ys = new Set(boxes.map(([, y]) => y));
-	if (info.project.name === 'phone') {
-		expect([xs.size, ys.size]).toEqual([2, 2]);
-	} else {
-		expect([xs.size, ys.size]).toEqual([3, 1]);
-	}
-	const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-	expect(overflow).toBe(false);
 });

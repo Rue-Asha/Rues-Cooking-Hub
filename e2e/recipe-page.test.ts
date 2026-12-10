@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { allEntries, entries, open, reset, seed, setToday } from './helpers.ts';
 
 const photo = (page: Page) => page.locator('img.stage-photo');
@@ -201,4 +202,16 @@ test('Scenario: Servings below 1 are rejected when adding from the recipe', asyn
 	await expect(dialog.getByRole('alert')).toHaveText('Servings must be at least 1');
 	await open(page, '/plan?week=2026-10-19');
 	await expect(allEntries(page)).toHaveCount(0);
+});
+
+test('Scenario: Planned recipe shows no planned status', async ({ page, request }) => {
+	await setToday(request, '2026-10-19');
+	const { recipes } = await seed(request, {
+		recipes: [{ title: 'Lasagne' }],
+		entries: [{ date: '2026-10-20', slot: 'dinner', recipe: 0, servings: 2 }]
+	});
+	await open(page, `/recipes/${recipes[0]}`);
+
+	await expect(info(page).getByRole('button', { name: 'Add to plan' })).toBeVisible();
+	await expect(page.getByText(/planned|Pick a day/i)).toHaveCount(0);
 });

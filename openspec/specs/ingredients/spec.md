@@ -67,5 +67,5 @@ The recipe form SHALL show, under each ingredient line, its parse (quantity · u
 #### Scenario: Parse preview updates while typing
 - **WHEN** `200g` and then ` butter, softened` are typed into an ingredient line
 - **THEN** the preview first shows quantity 200 and unit g, and then quantity 200 · g · butter with the note softened
-- **proof:** e2e
+- **proof:** component
 

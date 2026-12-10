@@ -4,20 +4,25 @@
 
 1. Bump `version` in `package.json` and in `package-lock.json` (root and `packages[""]`) in the change itself:
    feature → minor, fix or tweak → patch.
-2. Merge to `main`. The push run of `ci.yml` runs the gate on `ubuntu-24.04`, builds the tarball once and uploads it as
-   the `release-tarball` artifact.
+2. Merge to `main` once the PR's `checks / build-and-test` is green. The push run of `ci.yml` runs the gate on
+   `ubuntu-24.04`, builds the tarball once and uploads it as the `release-tarball` artifact.
 3. Tag the merge commit and push only that tag:
 
        git fetch
        git tag -a v<version> <merge-sha> -m "v<version>"
        git push origin v<version>
 
-4. `release.yml` runs: `check-tag` (tag equals `v` + `package.json` version, the `ci` push run on that commit passed,
-   its artifact has not expired), `publish` (the tested tarball and its `.sha256` as a GitHub release with provenance
-   attestation, no rebuild), `bump` (opens the pin PR in Homelab-Managment, see its `docs/release-bump.md`).
+4. `release.yml` runs: tag → `check-tag` (tag equals `v` + `package.json` version, the `ci` push run on that commit
+   passed, its artifact has not expired) → `publish` (the tested tarball and its `.sha256` as a GitHub release with provenance
+   attestation, no rebuild) → `bump` (opens the pin PR in Homelab-Managment, see its `docs/release-bump.md`).
 
 The artifact expires after 90 days. If `check-tag` says it is missing or expired, rerun the `ci` push run
 (`gh run rerun <run-id>`) and push the tag again (delete and re-push the tag only after Rue's go).
+
+Runners and ports: the check runner instances share one network namespace and each gets `PORT=4173+index`. The e2e
+workers take `PORT`, `PORT+1`, ..., so `gate.yml` and `nightly.yml` pin `PORT: "4800"` for this repo (the other repos use
+4500, 4600 and 4700). The nightly run (`nightly.yml`, 04:17 UTC and on dispatch) runs every e2e test including
+`@nightly`; a red nightly only shows in the Actions tab with its report and traces attached.
 
 ## Ship runbook for v0.1.0
 
@@ -69,7 +74,7 @@ Without them the `bump` job fails (it also fails on the first release, see step 
 ### 4. ⚠ The `main` ruleset (Life-Manager shape)
 
 Apply after the bootstrap push: with required checks in place a direct push to `main` is refused. No pull-request rule;
-deletion and non-fast-forward blocked; the four checks required, strict. Write `ruleset.json` outside the repo:
+deletion and non-fast-forward blocked; the four checks required (`checks / build-and-test` and the three `security-baseline` jobs), strict. Write `ruleset.json` outside the repo:
 
 ```json
 {
@@ -87,7 +92,7 @@ deletion and non-fast-forward blocked; the four checks required, strict. Write `
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
-          { "context": "ci / ci", "integration_id": 15368 },
+          { "context": "checks / build-and-test", "integration_id": 15368 },
           { "context": "security-baseline / workflow-lint", "integration_id": 15368 },
           { "context": "security-baseline / secret-scan", "integration_id": 15368 },
           { "context": "security-baseline / dependency-review", "integration_id": 15368 }
@@ -109,7 +114,7 @@ It is Life-Manager's ruleset (`gh api repos/Rue-Asha/Life-Manager/rulesets/24460
     gh pr checks <n> --watch
     gh pr merge <n> --merge
 
-`ci / ci` and the three `security-baseline` jobs must be green first. Merge with a merge commit (no squash), without
+`checks / build-and-test` and the three `security-baseline` jobs must be green first. Merge with a merge commit (no squash), without
 `--delete-branch`. The merge starts the `ci` push run on `ubuntu-24.04`; wait for it to finish before tagging.
 
 ### 6. ⚠ Tag v0.1.0
@@ -161,3 +166,80 @@ is hard to reverse). Names: host `rues-cooking-hub01`, variable `rues_cooking_hu
        scripts/fetch-inventory.sh
        ansible-playbook ansible/playbooks/00_OPERATIONAL/sqlite_backup.yml --check
        ansible-playbook ansible/playbooks/00_OPERATIONAL/sqlite_backup.yml
+
+## Ship runbook for ci-test-overhaul (v0.4.1)
+
+Not build units. Each outward step is marked ⚠ and happens only on Rue's go, one at a time, in this order.
+
+1. ⚠ Live, before the merge, only with Rue's go and only when the PR's `checks / build-and-test` is green (S16). gh
+   OAuth scope: `repo` (classic token; Rue's token has it) with admin on the repo. Evidence: both GET outputs.
+   - GET before: `gh api repos/Rue-Asha/Rues-Cooking-Hub/rulesets/25563035 --jq '[.rules[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context]'`
+     → `["ci / ci","security-baseline / workflow-lint","security-baseline / secret-scan","security-baseline / dependency-review"]`
+   - Write `~/.cache/flow/Rues-Cooking-Hub/ruleset-25563035.json` (file-write tool, outside the repo):
+     ```json
+     {
+       "name": "main",
+       "target": "branch",
+       "enforcement": "active",
+       "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+       "bypass_actors": [],
+       "rules": [
+         { "type": "deletion" },
+         { "type": "non_fast_forward" },
+         {
+           "type": "required_status_checks",
+           "parameters": {
+             "strict_required_status_checks_policy": true,
+             "do_not_enforce_on_create": false,
+             "required_status_checks": [
+               { "context": "checks / build-and-test", "integration_id": 15368 },
+               { "context": "security-baseline / workflow-lint", "integration_id": 15368 },
+               { "context": "security-baseline / secret-scan", "integration_id": 15368 },
+               { "context": "security-baseline / dependency-review", "integration_id": 15368 }
+             ]
+           }
+         }
+       ]
+     }
+     ```
+   - PUT: `gh api -X PUT repos/Rue-Asha/Rues-Cooking-Hub/rulesets/25563035 --input ~/.cache/flow/Rues-Cooking-Hub/ruleset-25563035.json`
+   - GET after (same command as before) → `["checks / build-and-test","security-baseline / workflow-lint","security-baseline / secret-scan","security-baseline / dependency-review"]`.
+     If the PUT fails or the GET differs: stop, nothing is merged, and roll back with the rollback PUT below.
+   - Rollback JSON, the "before" state: write `~/.cache/flow/Rues-Cooking-Hub/ruleset-25563035-rollback.json` (file-write tool, outside the repo):
+     ```json
+     {
+       "name": "main",
+       "target": "branch",
+       "enforcement": "active",
+       "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+       "bypass_actors": [],
+       "rules": [
+         { "type": "deletion" },
+         { "type": "non_fast_forward" },
+         {
+           "type": "required_status_checks",
+           "parameters": {
+             "strict_required_status_checks_policy": true,
+             "do_not_enforce_on_create": false,
+             "required_status_checks": [
+               { "context": "ci / ci", "integration_id": 15368 },
+               { "context": "security-baseline / workflow-lint", "integration_id": 15368 },
+               { "context": "security-baseline / secret-scan", "integration_id": 15368 },
+               { "context": "security-baseline / dependency-review", "integration_id": 15368 }
+             ]
+           }
+         }
+       ]
+     }
+     ```
+   - Rollback PUT: `gh api -X PUT repos/Rue-Asha/Rues-Cooking-Hub/rulesets/25563035 --input ~/.cache/flow/Rues-Cooking-Hub/ruleset-25563035-rollback.json`, then the GET again; it must equal the GET before.
+2. ⚠ Merge (shipper, `gh pr merge <n> --merge`), then wait for the `ci` push run on `ubuntu-24.04` to go green.
+3. ⚠ S17: `git tag -a v0.4.1 <merge-sha> -m "v0.4.1"`, `git push origin v0.4.1` (Rue or the orchestrator), then
+   `gh run list --workflow release.yml --branch v0.4.1` and `gh run watch <id>`: `check-tag`, `publish`, `bump` green,
+   release holds `rues-cooking-hub-0.4.1.tgz` + `.sha256`. A `check-tag` miss is a ship-time fixer finding (S1 edge).
+4. ⚠ S9: `gh workflow run nightly.yml --ref main --repo Rue-Asha/Rues-Cooking-Hub`; the run is green and lists the
+   `@nightly` tests as passed. Red does not block PRs; it goes to a fixer.
+5. Read-only S18, after the next 5 merged PRs, not while the other rollout repos' PRs run: e2e step median ≤ 400 s
+   and run p90 ≤ 20 min from `gh run view <id> --json jobs`. Above 400 s: next lever S11 moves, then P11.
+6. Open PRs (#15 `tickets-pointer`, dependabot) need a merge of `main` or a rebase to report `checks / build-and-test`
+   (not part of this change).

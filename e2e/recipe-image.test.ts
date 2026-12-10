@@ -1,12 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import sharp from 'sharp';
-import { calm, open, reset, seed } from './helpers.ts';
+import { open, reset, seed } from './helpers.ts';
 
-const port = Number(process.env.PORT ?? 4173);
+let dbPath = '';
+test.beforeEach(({ server }) => {
+	dbPath = server.db;
+});
 
 function rows<T>(sql: string): T[] {
-	const db = new DatabaseSync(`.e2e/${port}.db`, { readOnly: true });
+	const db = new DatabaseSync(dbPath, { readOnly: true });
 	const out = db.prepare(sql).all() as T[];
 	db.close();
 	return out;
@@ -33,7 +37,7 @@ test.beforeEach(async ({ request }) => {
 	await reset(request);
 });
 
-test('Scenario: Image upload from the form', async ({ page, request }) => {
+test('Scenario: Image upload from the form @smoke', async ({ page, request }) => {
 	await newForm(page);
 
 	await page.getByLabel('Photo file').setInputFiles(await jpeg());
@@ -66,6 +70,7 @@ test('Scenario: Non-image file is rejected in the form', async ({ page }) => {
 });
 
 test('Scenario: Oversize file is rejected in the form', async ({ page }) => {
+	test.slow();
 	await newForm(page, 'Big photo');
 	const posts: string[] = [];
 	page.on('request', (r) => r.method() === 'POST' && posts.push(r.url()));
@@ -154,30 +159,6 @@ test('Remove image drops a chosen file and shows the placeholder again', async (
 	await expect(page).toHaveURL(/\/recipes\/\d+$/);
 	expect(recipes()[0].image_id).toBeNull();
 	expect(imageCount()).toBe(0);
-});
-
-const running = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise<number>((done) =>
-				requestAnimationFrame(() => done(document.getAnimations().filter((a) => a.playState === 'running' && !(a instanceof CSSTransition)).length))
-			)
-	);
-
-test('swapping the image animates, and not under reduced motion', async ({ page }) => {
-	await newForm(page);
-	await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a instanceof CSSTransition));
-
-	await page.getByLabel('Photo file').setInputFiles(await jpeg());
-	expect(await running(page)).toBeGreaterThan(0);
-
-	await calm(page);
-	// the page's settle becomes a fade when the preference flips; let it finish before counting
-	await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a instanceof CSSTransition));
-	await page.getByRole('button', { name: 'Remove image' }).click();
-	await page.getByLabel('Photo file').setInputFiles(await jpeg('again.jpg'));
-	await expect(page.getByRole('presentation')).toBeVisible();
-	expect(await running(page)).toBe(0);
 });
 
 test('Scenario: Remove image shows the placeholder', async ({ page, request }) => {

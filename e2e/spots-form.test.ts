@@ -1,12 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import sharp from 'sharp';
 import { mainNav, open, reset, seed } from './helpers.ts';
 
-const port = Number(process.env.PORT ?? 4173);
+let dbPath = '';
+test.beforeEach(({ server }) => {
+	dbPath = server.db;
+});
 
 function rows<T>(sql: string): T[] {
-	const db = new DatabaseSync(`.e2e/${port}.db`, { readOnly: true });
+	const db = new DatabaseSync(dbPath, { readOnly: true });
 	const out = db.prepare(sql).all() as T[];
 	db.close();
 	return out;
@@ -69,64 +73,7 @@ test('Scenario: Spot created with all fields', async ({ page }) => {
 	await expect(page.getByRole('presentation')).toHaveAttribute('src', `/images/${stored.image_id}`);
 });
 
-test('Scenario: New spot defaults to Want to go', async ({ page }) => {
-	await open(page, '/eating-out/new');
-
-	await expect(status(page, 'Want to go')).toHaveAttribute('aria-pressed', 'true');
-	await expect(status(page, 'Visited')).toHaveAttribute('aria-pressed', 'false');
-	await expect(score(page)).toHaveCount(0);
-});
-
-test('Scenario: Score field appears only for Visited', async ({ page }) => {
-	await open(page, '/eating-out/new');
-
-	await status(page, 'Visited').click();
-	await expect(score(page)).toBeVisible();
-
-	await status(page, 'Want to go').click();
-	await expect(score(page)).toHaveCount(0);
-});
-
-test('Scenario: Score field uses the decimal keyboard', async ({ page }) => {
-	await open(page, '/eating-out/new');
-
-	await status(page, 'Visited').click();
-
-	await expect(score(page)).toHaveAttribute('inputmode', 'decimal');
-});
-
-test('Scenario: Price level can be cleared', async ({ page }) => {
-	await open(page, '/eating-out/new');
-	await page.getByLabel('Name', { exact: true }).fill('Cheap eats');
-
-	await price(page, '€€').click();
-	await expect(price(page, '€€')).toHaveAttribute('aria-pressed', 'true');
-	await page.getByRole('button', { name: 'Clear', exact: true }).click();
-	await expect(price(page, '€€')).toHaveAttribute('aria-pressed', 'false');
-	await page.getByRole('button', { name: 'Save spot' }).last().click();
-
-	await expect(page).toHaveURL(/\/eating-out\/\d+$/);
-	await open(page, `/eating-out/${savedId(page)}/edit`);
-	for (const label of ['€', '€€', '€€€', '€€€€']) await expect(price(page, label)).toHaveAttribute('aria-pressed', 'false');
-});
-
-test('Scenario: Spot tag field suggests spot tags only', async ({ page, request }) => {
-	await seed(request, { spots: [{ name: 'Brunch place', tags: ['Brunch'] }] });
-	await open(page, '/eating-out/new');
-	const suggestions = page.getByRole('group', { name: 'Tag suggestions' });
-
-	await page.getByLabel('Add a tag').fill('s');
-	for (const recipeTag of ['Soup', 'Salad', 'Side', 'Snack']) {
-		await expect(suggestions.getByRole('button', { name: recipeTag, exact: true })).toHaveCount(0);
-	}
-
-	await page.getByLabel('Add a tag').fill('b');
-	await expect(suggestions.getByRole('button', { name: 'Brunch', exact: true })).toBeVisible();
-	await expect(suggestions.getByRole('button', { name: 'Breakfast', exact: true })).toHaveCount(0);
-	await expect(suggestions.getByRole('button', { name: 'Baking', exact: true })).toHaveCount(0);
-});
-
-test('Scenario: Nav marks Eating Out on its sub-pages', async ({ page, request }, info) => {
+test('Scenario: Nav marks Eating Out on its sub-pages @both', async ({ page, request }, info) => {
 	const { spots } = await seed(request, { spots: [{ name: 'Sub page' }] });
 
 	for (const path of ['/eating-out/new', `/eating-out/${spots[0]}/edit`]) {

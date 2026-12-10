@@ -1,9 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { open, phoneBar, plus, reset } from './helpers.ts';
 
-test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', 'phone layout'));
 
-test('Scenario: Plus on List focuses the add field', async ({ page, request }) => {
+test('Scenario: Plus on List focuses the add field @phone', async ({ page, request }) => {
 	await reset(request);
 	await open(page, '/list');
 	const field = page.getByRole('textbox', { name: 'Add an item' });
@@ -27,7 +26,7 @@ test('Scenario: Plus on List focuses the add field', async ({ page, request }) =
 	expect(flow).toEqual({ after: true, fixed: false });
 });
 
-test('Scenario: List item from the Home sheet focuses the add field', async ({ page, request }) => {
+test('Scenario: List item from the Home sheet focuses the add field @phone', async ({ page, request }) => {
 	await reset(request);
 	await open(page, '/');
 	await plus(page).click();

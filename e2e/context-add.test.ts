@@ -1,9 +1,8 @@
-import { expect, test } from '@playwright/test';
-import { open, plus, reset, seed } from './helpers.ts';
+import { expect, test } from './fixtures.ts';
+import { open, plus, reset, seed, stays } from './helpers.ts';
 
-test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', 'phone layout'));
 
-test('Scenario: Plus on Recipes pages opens Add recipe', async ({ page, request }) => {
+test('Scenario: Plus on Recipes pages opens Add recipe @phone', async ({ page, request }) => {
 	await reset(request);
 	const { recipes } = await seed(request, { recipes: [{ title: 'Pancakes' }] });
 	for (const path of ['/recipes', `/recipes/${recipes[0]}`, '/recipes/tags']) {
@@ -14,7 +13,7 @@ test('Scenario: Plus on Recipes pages opens Add recipe', async ({ page, request 
 	}
 });
 
-test('Scenario: Plus on Eating Out pages opens Add spot', async ({ page, request }) => {
+test('Scenario: Plus on Eating Out pages opens Add spot @phone', async ({ page, request }) => {
 	await reset(request);
 	const { spots } = await seed(request, { spots: [{ name: 'Trattoria' }] });
 	for (const path of ['/eating-out', `/eating-out/${spots[0]}`]) {
@@ -27,7 +26,7 @@ test('Scenario: Plus on Eating Out pages opens Add spot', async ({ page, request
 
 const sheet = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Add to your kitchen' });
 
-test('Scenario: Plus on Home opens the choice sheet', async ({ page }) => {
+test('Scenario: Plus on Home opens the choice sheet @phone', async ({ page }) => {
 	await open(page, '/');
 	await plus(page).click();
 	await expect(sheet(page)).toBeVisible();
@@ -39,7 +38,7 @@ test('Scenario: Plus on Home opens the choice sheet', async ({ page }) => {
 	expect(await sheet(page).evaluate((el) => el.matches(':modal'))).toBe(true);
 });
 
-test('Choosing in the choice sheet replaces it in history, so Back lands on Home with the sheet closed', async ({ page }) => {
+test('Choosing in the choice sheet replaces it in history, so Back lands on Home with the sheet closed @phone', async ({ page }) => {
 	await open(page, '/');
 	for (const [name, url] of [
 		[/^List item/, /\/list$/],
@@ -54,7 +53,7 @@ test('Choosing in the choice sheet replaces it in history, so Back lands on Home
 	}
 });
 
-test('Escape twice in the choice sheet closes it once and stays on Home', async ({ page }) => {
+test('Escape twice in the choice sheet closes it once and stays on Home @phone', async ({ page }) => {
 	await open(page, '/recipes');
 	await open(page, '/');
 	await plus(page).click();
@@ -64,11 +63,11 @@ test('Escape twice in the choice sheet closes it once and stays on Home', async 
 	await page.keyboard.press('Escape');
 
 	await expect(sheet(page)).toBeHidden();
-	await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+	await stays(() => new URL(page.url()).pathname === '/', 300);
 	await expect(page).toHaveURL('/');
 });
 
-test('Scenario: Choice sheet closes on Escape, outside tap and back', async ({ page }) => {
+test('Scenario: Choice sheet closes on Escape, outside tap and back @phone', async ({ page }) => {
 	await open(page, '/');
 	for (const close of [
 		() => page.keyboard.press('Escape'),
@@ -84,7 +83,7 @@ test('Scenario: Choice sheet closes on Escape, outside tap and back', async ({ p
 	}
 });
 
-test('Scenario: Plus is hidden on the recipe form', async ({ page, request }) => {
+test('Scenario: Plus is hidden on the recipe form @phone', async ({ page, request }) => {
 	await reset(request);
 	const { recipes } = await seed(request, { recipes: [{ title: 'Pancakes' }] });
 	for (const path of ['/recipes/new', '/recipes/new/form', `/recipes/${recipes[0]}/edit`]) {

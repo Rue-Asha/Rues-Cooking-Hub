@@ -77,9 +77,8 @@ export const plus = (page: Page): Locator => {
 	return mainNav(page).getByRole('link', { name }).or(mainNav(page).getByRole('button', { name }));
 };
 
-// the bars of the shell: the desktop top bar, the phone top strip and the phone bar (the Main navigation of the phone)
+// the bars of the shell: the desktop top bar and the phone bar (the Main navigation of the phone)
 export const topBar = (page: Page): Locator => page.locator('header[data-bar="top"]');
-export const phoneStrip = (page: Page): Locator => page.locator('header[data-bar="strip"]');
 export const phoneBar = (page: Page): Locator => page.locator('nav[data-bar="phone"]');
 
 // a block of known height at the end of the page, for the checks that need a long page
@@ -106,3 +105,21 @@ export const placeholderRoom = (input: Locator) =>
 		probe.remove();
 		return { text, room: input.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) };
 	});
+
+// Proves that something does not happen: the check is looked at every 50 ms and must hold on every look over the
+// window. An auto-waiting assertion passes on its first success, so it cannot show that a state is kept.
+export async function stays(check: () => Promise<boolean> | boolean, ms: number): Promise<void> {
+	const interval = 50;
+	let looks = 0;
+	let held = true;
+	await expect
+		.poll(
+			async () => {
+				held &&= await check();
+				return !held || ++looks * interval >= ms;
+			},
+			{ intervals: [interval], timeout: ms + 10_000 }
+		)
+		.toBe(true);
+	expect(held, `the condition broke within ${ms} ms`).toBe(true);
+}

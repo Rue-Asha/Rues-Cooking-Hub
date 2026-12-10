@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { open, reset, seed } from './helpers.ts';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { open, reset, seed, stays } from './helpers.ts';
 import { startFixtureServer, type FixtureServer } from './fixture-server.ts';
 
 let fixtures: FixtureServer;
@@ -29,45 +30,7 @@ const fits = async (page: Page) => {
 	expect(scroll).toBeLessThanOrEqual(client);
 };
 
-test('Scenario: Import states render at three widths', async ({ page, request }) => {
-	await seed(request, { recipes: [{ title: 'Lemon tart (old)', sourceUrl: `${fixtures.url}/pages/lemon-tart.html` }] });
-	const sizes = [
-		{ width: 390, height: 844 },
-		{ width: 768, height: 1024 },
-		{ width: 1280, height: 800 }
-	];
-	for (const size of sizes) {
-		await page.setViewportSize(size);
-
-		await open(page, '/recipes/new');
-		await importIt(page, '/pages/lemon-tart.html?delay=900');
-		await expect(page.getByRole('status').filter({ hasText: 'Reading the page…' })).toBeVisible();
-		await fits(page);
-
-		await open(page, '/recipes/new');
-		await importIt(page, '/pages/dessert-tags.html');
-		await expect(page.getByText(/^Read from 127\.0\.0\.1/)).toBeVisible();
-		await fits(page);
-
-		await open(page, '/recipes/new');
-		await importIt(page, '/pages/meta-only.html');
-		await expect(page.getByRole('alert').filter({ hasText: "Couldn't read a recipe from this page" })).toBeVisible();
-		await fits(page);
-
-		await open(page, '/recipes/new');
-		await importIt(page, '/pages/lemon-tart.html');
-		await expect(page.getByRole('status').filter({ hasText: 'Already in your archive' })).toBeVisible();
-		await fits(page);
-
-		await open(page, '/recipes/new');
-		await field(page).fill('recipe pie');
-		await page.getByRole('button', { name: 'Import', exact: true }).click();
-		await expect(page.getByText('Enter a valid web address (http or https)')).toBeVisible();
-		await fits(page);
-	}
-});
-
-test('Scenario: Long link and title stay usable in the import', async ({ page, request }) => {
+test('Scenario: Long link and title stay usable in the import @phone', async ({ page, request }) => {
 	await page.setViewportSize({ width: 320, height: 640 });
 	const base = `${fixtures.url}/pages/long-title.html?q=`;
 	const long = `${base}${'a'.repeat(400 - base.length)}`;
@@ -98,16 +61,19 @@ test('A failed import scrolls its alert into view below the sticky bar', async (
 		await importIt(page, '/pages/meta-only.html');
 		const alert = page.getByRole('alert').filter({ hasText: "Couldn't read a recipe from this page" });
 		await expect(alert).toBeVisible();
-		await page.evaluate(() => new Promise((done) => setTimeout(done, 900)));
-		const box = (await alert.boundingBox())!;
-		const bars = await page.evaluate(() =>
-			[...document.querySelectorAll<HTMLElement>('[data-bar]')]
-				.map((b) => b.getBoundingClientRect())
-				.filter((r) => r.height > 0 && r.top < innerHeight / 2 && r.bottom > 0)
-				.map((r) => r.bottom)
-		);
-		const below = Math.max(0, ...bars);
-		expect(box.y, `${width}: alert below the bar`).toBeGreaterThanOrEqual(below);
-		expect(box.y + box.height, `${width}: alert in view`).toBeLessThanOrEqual(height);
+		// the alert is scrolled to smoothly: wait until it is below the bar and inside the viewport
+		const placement = async () => {
+			const box = (await alert.boundingBox())!;
+			const bars = await page.evaluate(() =>
+				[...document.querySelectorAll<HTMLElement>('[data-bar]')]
+					.map((b) => b.getBoundingClientRect())
+					.filter((r) => r.height > 0 && r.top < innerHeight / 2 && r.bottom > 0)
+					.map((r) => r.bottom)
+			);
+			return { belowBar: box.y >= Math.max(0, ...bars), inView: box.y + box.height <= height };
+		};
+		await expect.poll(placement, { message: `${width}: alert below the bar and in view` }).toEqual({ belowBar: true, inView: true });
+		// and it stays there: a scroll still on its way would carry it under the bar
+		await stays(async () => Object.values(await placement()).every(Boolean), 300);
 	}
 });

@@ -1,14 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { entries, open, plus, reset, seed, setToday } from './helpers.ts';
-
-test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 test.beforeEach(async ({ request }) => {
 	await reset(request);
 	await setToday(request, '2026-10-21');
 });
 
-test('Scenario: Plus on Plan opens the Add dialog for today', async ({ page }) => {
+test('Scenario: Plus on Plan opens the Add dialog for today @phone', async ({ page }) => {
 	await open(page, '/plan');
 	await plus(page).click();
 	const dialog = page.getByRole('dialog', { name: 'Add to Wednesday Dinner' });
@@ -17,7 +15,7 @@ test('Scenario: Plus on Plan opens the Add dialog for today', async ({ page }) =
 	await expect(dialog.getByRole('button', { name: 'Free text' })).toBeVisible();
 });
 
-test('Scenario: Plus on another week targets Monday Dinner', async ({ page }) => {
+test('Scenario: Plus on another week targets Monday Dinner @phone', async ({ page }) => {
 	await open(page, '/plan?week=2026-10-26');
 	await plus(page).click();
 	const dialog = page.getByRole('dialog', { name: 'Add to Monday Dinner' });
@@ -32,7 +30,7 @@ test('Scenario: Plus on another week targets Monday Dinner', async ({ page }) =>
 	await expect(entries(page, '2026-10-26', 'dinner')).toContainText('Pizza night');
 });
 
-test('Scenario: Plan entry from the Home sheet opens the Add dialog', async ({ page }) => {
+test('Scenario: Plan entry from the Home sheet opens the Add dialog @phone', async ({ page }) => {
 	await open(page, '/');
 	await plus(page).click();
 	await page.getByRole('dialog', { name: 'Add to your kitchen' }).getByRole('link', { name: /^Plan entry/ }).click();
@@ -44,7 +42,7 @@ test('Scenario: Plan entry from the Home sheet opens the Add dialog', async ({ p
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('Closing the Add dialog opened from the Home sheet hands focus to that slot\'s add button', async ({ page }) => {
+test('Closing the Add dialog opened from the Home sheet hands focus to that slot\'s add button @phone', async ({ page }) => {
 	await open(page, '/');
 	await plus(page).click();
 	await page.getByRole('dialog', { name: 'Add to your kitchen' }).getByRole('link', { name: /^Plan entry/ }).click();
@@ -57,7 +55,7 @@ test('Closing the Add dialog opened from the Home sheet hands focus to that slot
 	await expect(page.getByRole('button', { name: 'Add to Wednesday Dinner' })).toBeFocused();
 });
 
-test('A change on another week keeps that week in view', async ({ page, request }) => {
+test('A change on another week keeps that week in view @phone', async ({ page, request }) => {
 	await seed(request, { entries: [{ date: '2026-10-27', slot: 'lunch', text: 'Soup' }] });
 	await open(page, '/plan?week=2026-10-26');
 	await page.getByRole('button', { name: 'Options for Soup' }).click();

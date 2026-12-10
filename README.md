@@ -19,8 +19,14 @@ npm run proof        # typecheck, build, unit tests
 npm run proof:full   # proof + Playwright e2e on phone and desktop viewports
 ```
 
-`proof:full` serves the production build on `$PORT` (default 4173) with a throwaway database at
-`.e2e/$PORT.db`, so several runs on different ports don't interfere.
+`proof:full` serves the production build once per Playwright worker (two locally, three in CI), on
+`$PORT + workerIndex` (default 4173) with a throwaway database at `.e2e/<port>.db`. A restarted worker gets a new index,
+so a new port; keep parallel runs at least 10 apart (e.g. 4800, 4810). The fixture refuses a taken port and only
+accepts a `/healthz` answer once its own server has printed its listening line.
+
+A test runs on the desktop project unless its title is tagged: `@phone` runs it on the phone only, `@both` on both.
+`@smoke` marks the critical journeys and `@nightly` the long size matrices; CI's gate skips `@nightly`
+(`--grep-invert @nightly`), the nightly run and local `proof:full` run everything.
 
 ## Configuration
 
