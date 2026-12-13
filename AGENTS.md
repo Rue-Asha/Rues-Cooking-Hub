@@ -7,10 +7,13 @@ through `#lib/...` (package.json `imports`) with the explicit `.ts` extension.
 ## Harness
 - proof: `npm run proof`
 - proof-full: `npm run proof:full`
+- proof-full-skip: `*.md, openspec/*, docs/*, .github/*, src/*.test.ts`
 - run: `npm run dev` → http://localhost:5173
 - package: `npm run package` → `dist/rues-cooking-hub-<version>.tgz` + `.sha256` (build, migrations, package.json, lockfile)
 - ship: merge
 - release: tag
+
+`proof:full` skips `@nightly` like gate.yml.
 
 `proof` = svelte-check (`--fail-on-warnings`), build, vitest, which runs two projects: `unit` (node) and `component`
 (`src/**/*.component.test.ts`, Svelte components rendered in Chromium through `vitest-browser-svelte`, `$app/*` mocked in
