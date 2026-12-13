@@ -6,7 +6,7 @@ TBD - created by archiving change build-cooking-hub. Update Purpose after archiv
 ### Requirement: CI workflow
 `.github/workflows/ci.yml` (workflow `ci`) SHALL run on `pull_request` targeting `main` only and never on `push`, with
 `contents: read`, and call `.github/workflows/gate.yml` from its job `checks`; the gate's job `build-and-test` SHALL be
-the check `checks / build-and-test` (shown as `ci / checks / build-and-test`). A job `pick` (`Rue-Asha/ci/.github/workflows/picker.yml@86931b404e7264ef6d17b4d0c06db8d60c94572c # v1.3.0`, secrets
+the check `checks / build-and-test` (shown as `ci / checks / build-and-test`). A job `pick` (`Rue-Asha/ci/.github/workflows/picker.yml@0b2633174086cb4eedff4d424e390d246025fca9 # v1.4.1`, secrets
 `RUNNER_PICKER_APP_ID` / `RUNNER_PICKER_APP_KEY`, permissions `contents: read` and `actions: read`) SHALL choose the
 runner, and `checks` SHALL declare `needs: pick` and `if: ${{ !cancelled() }}` and pass
 `${{ needs.pick.outputs.runner || '"ubuntu-24.04"' }}` to the gate as `runner`, so a pick that fails still runs the
@@ -17,7 +17,7 @@ verify the tarball's sha256, run every e2e test except `@nightly` against the un
 `list` and `html` reporters, and upload `playwright-report/` and `test-results/` when a step fails, building the app
 exactly once. It SHALL NOT upload a `release-tarball` artifact: `release.yml` builds its own. The file names `ci.yml`,
 `gate.yml` and `release.yml` and the concurrency group prefix `ci-` SHALL stay. `ci.yml` SHALL call
-`Rue-Asha/ci/.github/workflows/security-baseline.yml@86931b404e7264ef6d17b4d0c06db8d60c94572c # v1.3.0` without `needs: pick`, so
+`Rue-Asha/ci/.github/workflows/security-baseline.yml@0b2633174086cb4eedff4d424e390d246025fca9 # v1.4.1` without `needs: pick`, so
 the baseline always runs GitHub-hosted. Every `uses:`
 SHALL be pinned to a full commit SHA with the version in a comment, using the pins of Rues-Arcade, and
 `actions/checkout` SHALL use `persist-credentials: false`. No dependency cache SHALL be used. The fleet requirements
@@ -37,7 +37,7 @@ the pick result for checks and never for releases` (`runner-picker`) holds the c
 
 #### Scenario: Check jobs wait for the pick
 - **WHEN** `ci.yml` is read
-- **THEN** it has the jobs `pick`, `checks` and `security-baseline`; `pick` calls `picker.yml` pinned to a full SHA with `# v1.3.0` and the two App secrets; `checks` declares `needs: pick` and takes its runner from `needs.pick.outputs.runner || '"ubuntu-24.04"'`; the `security-baseline` call has no `needs`, `runner` or `if` and the same SHA as `pick`; `release.yml` has no `pick` job and no reference to `needs.pick`
+- **THEN** it has the jobs `pick`, `checks` and `security-baseline`; `pick` calls `picker.yml` pinned to a full SHA with `# v1.4.1` and the two App secrets; `checks` declares `needs: pick` and takes its runner from `needs.pick.outputs.runner || '"ubuntu-24.04"'`; the `security-baseline` call has no `needs`, `runner` or `if` and the same SHA as `pick`; `release.yml` has no `pick` job and no reference to `needs.pick`
 - **proof:** unit ("Scenario: Check jobs wait for the pick" in `scripts/workflows.test.ts`)
 
 #### Scenario: A pick job that fails still runs the checks

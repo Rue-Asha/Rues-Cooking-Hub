@@ -85,7 +85,7 @@ test('Scenario: Release jobs run on GitHub-hosted only', () => {
 });
 
 const runnerOf = "${{ fromJSON(needs.pick.outputs.runner || '\"ubuntu-24.04\"') }}";
-const picker = /^ {4}uses: Rue-Asha\/ci\/\.github\/workflows\/picker\.yml@[0-9a-f]{40} # v1\.3\.0$/m;
+const picker = /^ {4}uses: Rue-Asha\/ci\/\.github\/workflows\/picker\.yml@[0-9a-f]{40} # v1\.4\.1$/m;
 const pickedRunner = "${{ needs.pick.outputs.runner || '\"ubuntu-24.04\"' }}";
 
 test('Scenario: Check jobs wait for the pick', () => {
@@ -103,7 +103,7 @@ test('Scenario: Check jobs wait for the pick', () => {
 	expect(checks).toContain(`      runner: ${pickedRunner}`);
 
 	const baseline = job(ci, 'security-baseline');
-	expect(baseline).toMatch(/uses: Rue-Asha\/ci\/\.github\/workflows\/security-baseline\.yml@[0-9a-f]{40} # v1\.3\.0$/m);
+	expect(baseline).toMatch(/uses: Rue-Asha\/ci\/\.github\/workflows\/security-baseline\.yml@[0-9a-f]{40} # v1\.4\.1$/m);
 	expect(baseline).not.toMatch(/needs:|runner:|\bif:/);
 	expect(baseline.match(/@([0-9a-f]{40})/)![1]).toBe(pick.match(/@([0-9a-f]{40})/)![1]);
 
