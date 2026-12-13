@@ -244,19 +244,19 @@ picker (`runner-picker`, "The check names stay").
 - **THEN** its required contexts are exactly `checks / build-and-test`, `security-baseline / workflow-lint`, `security-baseline / secret-scan` and `security-baseline / dependency-review`, the other rules are unchanged, and `pick / pick` is not listed
 - **proof:** manual (live GitHub setting; GET before and after the swap at ship time, output in verification.md)
 
-### Requirement: Version 0.4.2
-`package.json` and `package-lock.json` SHALL carry version 0.4.2 (a patch bump: the CI overhaul ships no app
+### Requirement: Version 0.4.3
+`package.json` and `package-lock.json` SHALL carry version 0.4.3 (a patch bump: the flow-efficiency change ships no app
 behaviour change, and the tag proves the release run that builds, smokes and publishes its own tarball). After the change
-is merged, tag `v0.4.2` SHALL be pushed so the release workflow publishes `rues-cooking-hub-0.4.2.tgz` with its sha256.
+is merged, tag `v0.4.3` SHALL be pushed so the release workflow publishes `rues-cooking-hub-0.4.3.tgz` with its sha256.
 
-#### Scenario: Package and lockfile carry 0.4.2
+#### Scenario: Package and lockfile carry 0.4.3
 - **WHEN** `package.json` and `package-lock.json` (root and `packages[""]`) are read
-- **THEN** all three versions are "0.4.2"
-- **proof:** unit ("Scenario: Package and lockfile carry 0.4.2" in `scripts/version.test.ts`)
+- **THEN** all three versions are "0.4.3"
+- **proof:** unit ("Scenario: Package and lockfile carry 0.4.3" in `scripts/version.test.ts`)
 
-#### Scenario: Release v0.4.2 published
-- **WHEN** tag `v0.4.2` is pushed on the merged `main`
-- **THEN** the release run passes `check-tag`, `build`, `smoke` and `publish` without waiting for any `ci` run, and a GitHub release v0.4.2 holds `rues-cooking-hub-0.4.2.tgz` and its `.sha256`
+#### Scenario: Release v0.4.3 published
+- **WHEN** tag `v0.4.3` is pushed on the merged `main`
+- **THEN** the release run passes `check-tag`, `build`, `smoke` and `publish` without waiting for any `ci` run, and a GitHub release v0.4.3 holds `rues-cooking-hub-0.4.3.tgz` and its `.sha256`
 - **proof:** manual (runs on GitHub after the ship-time tag push)
 
 ### Requirement: The tarball is smoke-tested before anything is published
