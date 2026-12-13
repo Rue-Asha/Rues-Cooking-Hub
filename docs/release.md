@@ -4,20 +4,22 @@
 
 1. Bump `version` in `package.json` and in `package-lock.json` (root and `packages[""]`) in the change itself:
    feature → minor, fix or tweak → patch.
-2. Merge to `main` once the PR's `checks / build-and-test` is green. The push run of `ci.yml` runs the gate on
-   `ubuntu-24.04`, builds the tarball once and uploads it as the `release-tarball` artifact.
+2. Merge to `main` once the PR's `checks / build-and-test` is green. No `ci` run starts on the merge commit.
 3. Tag the merge commit and push only that tag:
 
        git fetch
        git tag -a v<version> <merge-sha> -m "v<version>"
        git push origin v<version>
 
-4. `release.yml` runs: tag → `check-tag` (tag equals `v` + `package.json` version, the `ci` push run on that commit
-   passed, its artifact has not expired) → `publish` (the tested tarball and its `.sha256` as a GitHub release with provenance
-   attestation, no rebuild) → `bump` (opens the pin PR in Homelab-Managment, see its `docs/release-bump.md`).
+4. `release.yml` runs, all on `ubuntu-24.04`: tag → `check-tag` (`scripts/release/check-tag.sh`: the tag equals `v` +
+   `package.json` version and the tagged commit is an ancestor of `origin/main`) → `build` (`npm ci`, `npm run package`,
+   checksum, uploads `release-tarball` in the same run) → `smoke` (`scripts/release/smoke.sh` boots the unpacked
+   tarball with a temp `DATABASE_PATH` and needs `/healthz` 200 within 60 s) → `publish` (that tarball and its
+   `.sha256` as a GitHub release with provenance attestation) → `bump` (opens the pin PR in Homelab-Managment, see its
+   `docs/release-bump.md`).
 
-The artifact expires after 90 days. If `check-tag` says it is missing or expired, rerun the `ci` push run
-(`gh run rerun <run-id>`) and push the tag again (delete and re-push the tag only after Rue's go).
+A failed `check-tag`, `build` or `smoke` publishes nothing. Fix the cause, then delete the tag and push it again
+(only after Rue's go); a tag that already has a release fails at `gh release create --verify-tag`.
 
 Runners and ports: the check runner instances share one network namespace and each gets `PORT=4173+index`. The e2e
 workers take `PORT`, `PORT+1`, ..., so `gate.yml` and `nightly.yml` pin `PORT: "4800"` for this repo (the other repos use
@@ -48,7 +50,7 @@ JSON body (`-f` does not apply it; the policy stays `first_time_contributors`):
 
 ### 2. ⚠ Homelab-Managment: register the repo on check01 (before the PR)
 
-PR checks run on `["self-hosted","homelab-check"]`; without a runner for this repo the PR's `ci` job queues forever.
+The `pick` job of `ci.yml` sends the PR checks to `["self-hosted","homelab-check"]` when this repo's runner is online and idle, and to `ubuntu-24.04` otherwise; a repo without a runner (or an offline one) is still checked, on a hosted runner.
 In a Homelab-Managment chore (own branch and PR there, see `docs/check-runner.md` → Add a repo):
 
 1. Append to `check_runner_repos` in `ansible/inventory/group_vars/check_runner/vars.yml`:
@@ -115,7 +117,7 @@ It is Life-Manager's ruleset (`gh api repos/Rue-Asha/Life-Manager/rulesets/24460
     gh pr merge <n> --merge
 
 `checks / build-and-test` and the three `security-baseline` jobs must be green first. Merge with a merge commit (no squash), without
-`--delete-branch`. The merge starts the `ci` push run on `ubuntu-24.04`; wait for it to finish before tagging.
+`--delete-branch`. The merge starts no `ci` run.
 
 ### 6. ⚠ Tag v0.1.0
 
@@ -125,7 +127,7 @@ It is Life-Manager's ruleset (`gh api repos/Rue-Asha/Life-Manager/rulesets/24460
     gh run list --workflow release.yml --branch v0.1.0
     gh run watch <run-id>
 
-Expected: `check-tag` and `publish` green, the release holds `rues-cooking-hub-0.1.0.tgz` and its `.sha256`. The `bump`
+Expected: `check-tag`, `build`, `smoke` and `publish` green, the release holds `rues-cooking-hub-0.1.0.tgz` and its `.sha256`. The `bump`
 job is expected red: `ansible/inventory/host_vars/rues-cooking-hub01/vars.yml` does not exist on Homelab `main` yet
 (`bump-pin: <file>: file not found`). That is accepted; the next tag bumps normally once step 7 has merged.
 
@@ -167,7 +169,7 @@ is hard to reverse). Names: host `rues-cooking-hub01`, variable `rues_cooking_hu
        ansible-playbook ansible/playbooks/00_OPERATIONAL/sqlite_backup.yml --check
        ansible-playbook ansible/playbooks/00_OPERATIONAL/sqlite_backup.yml
 
-## Ship runbook for ci-test-overhaul (v0.4.1)
+## Ship runbook for ci-overhaul (v0.4.2)
 
 Not build units. Each outward step is marked ⚠ and happens only on Rue's go, one at a time, in this order.
 
@@ -233,10 +235,10 @@ Not build units. Each outward step is marked ⚠ and happens only on Rue's go, o
      }
      ```
    - Rollback PUT: `gh api -X PUT repos/Rue-Asha/Rues-Cooking-Hub/rulesets/25563035 --input ~/.cache/flow/Rues-Cooking-Hub/ruleset-25563035-rollback.json`, then the GET again; it must equal the GET before.
-2. ⚠ Merge (shipper, `gh pr merge <n> --merge`), then wait for the `ci` push run on `ubuntu-24.04` to go green.
-3. ⚠ S17: `git tag -a v0.4.1 <merge-sha> -m "v0.4.1"`, `git push origin v0.4.1` (Rue or the orchestrator), then
-   `gh run list --workflow release.yml --branch v0.4.1` and `gh run watch <id>`: `check-tag`, `publish`, `bump` green,
-   release holds `rues-cooking-hub-0.4.1.tgz` + `.sha256`. A `check-tag` miss is a ship-time fixer finding (S1 edge).
+2. ⚠ Merge (shipper, `gh pr merge <n> --merge`). The merge starts no `ci` run.
+3. ⚠ S17: `git tag -a v0.4.2 <merge-sha> -m "v0.4.2"`, `git push origin v0.4.2` (Rue or the orchestrator), then
+   `gh run list --workflow release.yml --branch v0.4.2` and `gh run watch <id>`: `check-tag`, `build`, `smoke`, `publish`, `bump` green,
+   release holds `rues-cooking-hub-0.4.2.tgz` + `.sha256`. A `check-tag` miss is a ship-time fixer finding (S1 edge).
 4. ⚠ S9: `gh workflow run nightly.yml --ref main --repo Rue-Asha/Rues-Cooking-Hub`; the run is green and lists the
    `@nightly` tests as passed. Red does not block PRs; it goes to a fixer.
 5. Read-only S18, after the next 5 merged PRs, not while the other rollout repos' PRs run: e2e step median ≤ 400 s
