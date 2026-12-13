@@ -44,6 +44,7 @@ The production server (`node build`) reads these environment variables:
 
 ## Release
 
-Merging to `main` builds and tests the tarball once (`ci`); tagging `v<version>` publishes that tarball as a GitHub
-release and opens the pin bump in Homelab-Managment. How to cut a release and the outward steps of the first one:
-[docs/release.md](docs/release.md).
+Tagging `v<version>` on a `main` commit starts the release run: it refuses a tag that doesn't match `package.json`
+or isn't on `main`, builds the tarball itself, boots it once (`/healthz` must answer 200), and only then publishes it
+as a GitHub release and opens the pin bump in Homelab-Managment. How to cut a release and the outward steps of the
+first one: [docs/release.md](docs/release.md).
