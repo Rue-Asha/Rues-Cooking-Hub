@@ -37,6 +37,7 @@ jobs:
         with:
           # One exact version, the same in gate, nightly and release (build and smoke); bump all three together.
           node-version: 22.24.0
+          package-manager-cache: false
 
       - run: npm ci
 
